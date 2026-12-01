@@ -59,8 +59,11 @@ export type MasterSummary = {
 
 /** Hero sementara (ID negatif) yang namanya kini dikenal dipindah ke ID game yang benar. */
 async function mergeProvisionalHero(db: Db, realId: number, name: string): Promise<boolean> {
+  // Nama di data match kadang memuat nama lain dengan garis miring, misalnya "Wu/Zetian" untuk Zetian.
   const { rows } = await db.query<{ id: number }>(
-    "SELECT id FROM hero WHERE id < 0 AND lower(name) = lower($1)",
+    `SELECT id FROM hero WHERE id < 0
+       AND (lower(name) = lower($1)
+            OR lower($1) = ANY (SELECT btrim(p) FROM unnest(string_to_array(lower(name), '/')) AS p))`,
     [name],
   );
   const provisional = rows[0]?.id;

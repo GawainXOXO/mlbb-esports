@@ -175,7 +175,12 @@ async function resolvePlayer(
  * Bila tidak ada ID sama sekali, dibuat entitas sementara ber-ID negatif untuk ditinjau.
  */
 async function resolveHero(db: Db, name: string, image: string | null | undefined): Promise<number> {
-  const byName = await db.query<{ id: number }>("SELECT id FROM hero WHERE lower(name) = lower($1)", [name]);
+  // "Wu/Zetian" cocok dengan hero "Zetian": coba nama utuh, lalu tiap bagian yang dipisah garis miring.
+  const variants = [name, ...name.split("/")].map((n) => n.trim().toLowerCase()).filter(Boolean);
+  const byName = await db.query<{ id: number }>(
+    "SELECT id FROM hero WHERE lower(name) = ANY($1::text[]) ORDER BY (id < 0), array_position($1::text[], lower(name)) LIMIT 1",
+    [variants],
+  );
   if (byName.rows[0]) return byName.rows[0].id;
 
   const gameId = heroIdFromImage(image);
