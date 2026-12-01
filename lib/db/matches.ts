@@ -95,6 +95,8 @@ export type TeamSide = {
   total_damage_taken: number | null;
   total_tower_damage: number | null;
   gold_rows: number;
+  side: "blue" | "red" | null;
+  bans: { hero: string; icon: string | null }[];
   players: PlayerLine[];
 };
 
@@ -106,6 +108,9 @@ export type GameDetail = {
   patch: string | null;
   patch_origin: string | null;
   battlefield: string | null;
+  blue_team_id: number | null;
+  bans_expected: number;
+  vod_url: string | null;
   completeness: "menunggu" | "sebagian" | "lengkap";
   missing: string[];
   sides: TeamSide[];
@@ -124,7 +129,8 @@ export async function getGames(series: SeriesRow): Promise<GameDetail[]> {
     }
   >(
     `SELECT g.id, g.game_no, g.duration_sec, g.winner_team_id, p.version AS patch, g.patch_origin,
-            b.name AS battlefield, c.completeness, c.has_patch, c.has_battlefield, c.bans::int, c.bans_expected::int,
+            b.name AS battlefield, g.blue_team_id, g.vod_url,
+            c.completeness, c.has_patch, c.has_battlefield, c.bans::int, c.bans_expected::int,
             c.player_rows_with_wp::int, c.player_rows_full_stats::int
      FROM game g
      LEFT JOIN patch p ON p.id = g.patch_id
@@ -177,6 +183,14 @@ export async function getGames(series: SeriesRow): Promise<GameDetail[]> {
       gold_rows: string;
     }>("SELECT * FROM v_game_team_totals WHERE game_id = ANY($1::bigint[])", [gameIds]),
   ]);
+  const bans = await pool.query<{ game_id: string; team_id: number; hero: string; icon: string | null }>(
+    `SELECT d.game_id, d.team_id, h.name AS hero, ${iconUrl("'hero'", "h.id", "ah")} AS icon
+     FROM draft_action d JOIN hero h ON h.id = d.hero_id
+     LEFT JOIN asset ah ON ah.kind = 'hero' AND ah.ref_id = h.id::text
+     WHERE d.game_id = ANY($1::bigint[]) AND d.action_type = 'ban'
+     ORDER BY d.game_id, d.team_id, d.order_no NULLS LAST, d.id`,
+    [gameIds],
+  );
 
   const num = (v: string | null) => (v == null ? null : Number(v));
   return games.rows.map((g) => {
@@ -200,6 +214,10 @@ export async function getGames(series: SeriesRow): Promise<GameDetail[]> {
         total_damage_taken: num(t?.total_damage_taken ?? null),
         total_tower_damage: num(t?.total_tower_damage ?? null),
         gold_rows: Number(t?.gold_rows ?? 0),
+        side: g.blue_team_id == null ? null : g.blue_team_id === teamId ? "blue" : "red",
+        bans: bans.rows
+          .filter((b) => b.game_id === g.id && b.team_id === teamId)
+          .map((b) => ({ hero: b.hero, icon: b.icon })),
         players: stats.rows.filter((s) => s.game_id === g.id && s.team_id === teamId),
       };
     });
@@ -211,6 +229,9 @@ export async function getGames(series: SeriesRow): Promise<GameDetail[]> {
       patch: g.patch,
       patch_origin: g.patch_origin,
       battlefield: g.battlefield,
+      blue_team_id: g.blue_team_id,
+      bans_expected: g.bans_expected,
+      vod_url: g.vod_url,
       completeness: g.completeness,
       missing,
       sides,

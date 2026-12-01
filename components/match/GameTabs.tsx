@@ -216,19 +216,91 @@ function GameView({ game }: { game: GameDetail }) {
             <span className="text-muted">Patch belum dipastikan</span>
           )}
         </span>
-        <span>{game.battlefield ?? <span className="text-muted">Battlefield belum diisi</span>}</span>
+        <span>
+          {game.battlefield ? (
+            `Battlefield: ${game.battlefield}`
+          ) : (
+            <span className="text-muted">Battlefield belum diisi</span>
+          )}
+        </span>
+        {game.vod_url && (
+          <a
+            href={game.vod_url}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            className="text-accent underline"
+          >
+            VOD
+          </a>
+        )}
         <Badge game={game} />
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
         {game.sides.map((side) => (
-          <div key={side.team_id} className="rounded-sm bg-card px-3 py-2 text-xs shadow-sm">
-            <p className="mb-1 font-bold">{side.team}</p>
-            <p className="text-muted">Ban belum diisi</p>
-            <p className="mt-1">
-              <span className="text-muted">Pick: </span>
-              {side.players.map((p) => `${p.hero} (${p.player})`).join(", ") || <Empty />}
+          <div
+            key={side.team_id}
+            className={`rounded-sm border-t-4 bg-card px-3 py-2 text-xs shadow-sm ${
+              side.side === "blue"
+                ? "border-sky-500"
+                : side.side === "red"
+                  ? "border-rose-500"
+                  : "border-line"
+            }`}
+          >
+            <p className="mb-2 flex items-center justify-between font-bold">
+              {side.team}
+              <span className="text-[10px] uppercase text-muted">
+                {side.side === "blue"
+                  ? "Sisi biru"
+                  : side.side === "red"
+                    ? "Sisi merah"
+                    : "Sisi belum diketahui"}
+              </span>
             </p>
+            <div className="mb-2 flex flex-wrap items-center gap-1">
+              <span className="w-8 text-muted">Ban</span>
+              {Array.from({ length: game.bans_expected / 2 }, (_, i) => {
+                const ban = side.bans[i];
+                if (!ban) {
+                  return (
+                    <span
+                      // biome-ignore lint/suspicious/noArrayIndexKey: kotak ban kosong hanya dibedakan posisinya.
+                      key={`empty-${i}`}
+                      className="flex h-7 w-7 items-center justify-center rounded-sm border border-dashed border-line text-muted"
+                      title="Ban belum diisi"
+                    >
+                      ?
+                    </span>
+                  );
+                }
+                return (
+                  <span key={ban.hero} className="opacity-50 grayscale" title={`Ban: ${ban.hero}`}>
+                    {ban.icon ? (
+                      <Icon src={ban.icon} label={ban.hero} large />
+                    ) : (
+                      <Icon src={null} label={ban.hero} />
+                    )}
+                  </span>
+                );
+              })}
+              {side.bans.length === 0 && <span className="ml-1 text-muted">Ban belum diisi</span>}
+            </div>
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="w-8 text-muted">Pick</span>
+              {side.players.map((p) =>
+                p.hero_icon ? (
+                  <span key={p.player_id} title={`${p.hero} (${p.player})`}>
+                    <Icon src={p.hero_icon} label={`${p.hero} (${p.player})`} large />
+                  </span>
+                ) : (
+                  <span key={p.player_id} className="text-muted">
+                    {p.hero}
+                  </span>
+                ),
+              )}
+              {side.players.length === 0 && <Empty />}
+            </div>
           </div>
         ))}
       </div>
