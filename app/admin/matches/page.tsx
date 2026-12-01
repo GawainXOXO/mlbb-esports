@@ -22,6 +22,7 @@ type Row = {
   complete: number;
   first_open: string | null;
   first_game: string | null;
+  game_list: { id: string; no: number; done: boolean; winner: string | null }[];
 };
 
 /** Daftar per match (seri), dikelompokkan per tahap dan week. Satu match dibuka untuk mengisi semua game-nya. */
@@ -38,12 +39,16 @@ export default async function AdminMatchesPage({
             count(c.game_id)::int AS games,
             count(c.game_id) FILTER (WHERE c.completeness = 'lengkap')::int AS complete,
             (array_agg(c.game_id ORDER BY c.game_no) FILTER (WHERE c.completeness <> 'lengkap'))[1]::text AS first_open,
-            (array_agg(c.game_id ORDER BY c.game_no))[1]::text AS first_game
+            (array_agg(c.game_id ORDER BY c.game_no))[1]::text AS first_game,
+            json_agg(json_build_object('id', c.game_id::text, 'no', c.game_no,
+                                       'done', c.completeness = 'lengkap', 'winner', tw.name)
+                     ORDER BY c.game_no) AS game_list
      FROM series s
      JOIN team ta ON ta.id = s.team_a_id JOIN team tb ON tb.id = s.team_b_id
      LEFT JOIN tournament_stage st ON st.id = s.stage_id
      JOIN game g ON g.series_id = s.id AND g.status = 'finished'
      JOIN v_game_completeness c ON c.game_id = g.id
+     LEFT JOIN team tw ON tw.id = g.winner_team_id
      GROUP BY s.id, ta.name, tb.name, st.name, st.stage_order
      ORDER BY st.stage_order NULLS LAST, s.week NULLS LAST, s.start_at`,
   );
@@ -80,26 +85,39 @@ export default async function AdminMatchesPage({
           </h2>
           <ul>
             {items.map((r) => (
-              <li key={r.series_id} className="border-b border-line last:border-b-0">
+              <li
+                key={r.series_id}
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-3 py-2 last:border-b-0"
+              >
+                <span className="w-40 shrink-0 text-xs text-muted">
+                  {r.start_at
+                    ? `${wibDateLabel(r.start_at).replace(/^\w+, /, "")}, ${wibTime(r.start_at)}`
+                    : "TBD"}
+                </span>
                 <Link
                   href={`/admin/game/${r.first_open ?? r.first_game}`}
-                  className="flex items-center gap-3 px-3 py-2 hover:bg-card-alt"
+                  className="flex-1 font-semibold hover:text-accent"
                 >
-                  <span className="w-40 shrink-0 text-xs text-muted">
-                    {r.start_at
-                      ? `${wibDateLabel(r.start_at).replace(/^\w+, /, "")}, ${wibTime(r.start_at)}`
-                      : "TBD"}
-                  </span>
-                  <span className="flex-1 font-semibold">
-                    {r.a} vs {r.b}
-                    {!r.week && r.round_label ? <span className="text-muted"> · {r.round_label}</span> : null}
-                  </span>
-                  <span
-                    className={`text-[11px] font-bold ${r.complete === r.games ? "text-green-600" : "text-accent"}`}
-                  >
-                    {r.complete}/{r.games} game lengkap
-                  </span>
+                  {r.a} vs {r.b}
+                  {!r.week && r.round_label ? <span className="text-muted"> · {r.round_label}</span> : null}
                 </Link>
+                <span className="flex flex-wrap gap-1">
+                  {r.game_list.map((g) => (
+                    <Link
+                      key={g.id}
+                      href={`/admin/game/${g.id}`}
+                      title={`Game ${g.no}${g.winner ? `, ${g.winner} menang` : ""}${g.done ? ", lengkap" : ", belum lengkap"}`}
+                      className={`rounded-sm px-2 py-0.5 text-[11px] font-bold ${
+                        g.done
+                          ? "bg-green-600 text-white"
+                          : "bg-card-alt text-accent hover:bg-accent hover:text-white"
+                      }`}
+                    >
+                      Game {g.no}
+                      {g.done ? " ✓" : ""}
+                    </Link>
+                  ))}
+                </span>
               </li>
             ))}
           </ul>
