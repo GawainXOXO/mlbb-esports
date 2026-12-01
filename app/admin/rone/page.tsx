@@ -154,8 +154,8 @@ export default async function AdminRonePage() {
         <ActionForm action={pullMasterAction} label="Tarik master data" />
         <p className="text-xs text-muted">
           Ikon hero, item, emblem, talent, dan logo tim disimpan di database (bukan di repo). Satu klik
-          mengunduh sampai 40 ikon yang belum ada atau gambarnya berubah. Tarik data match terbaru dulu,
-          karena sebagian URL ikon dari Rone hanya berlaku beberapa jam.
+          mengunduh sampai 100 ikon (4 sekaligus) yang belum ada atau gambarnya berubah. Tarik data match
+          terbaru dulu, karena sebagian URL ikon dari Rone hanya berlaku beberapa jam.
         </p>
         <ActionForm action={downloadIconsAction} label="Unduh ikon" />
       </Section>

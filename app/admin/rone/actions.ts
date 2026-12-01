@@ -61,7 +61,7 @@ export async function downloadIconsAction(_prev: ActionState, _form: FormData): 
   try {
     const pool = getPool();
     await collectFromLogs(pool);
-    const s = await downloadMissing(pool, 40);
+    const s = await downloadMissing(pool, 100);
     revalidatePath("/", "layout");
     return {
       ok: s.failed === 0,

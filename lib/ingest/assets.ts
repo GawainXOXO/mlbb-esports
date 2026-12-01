@@ -177,8 +177,16 @@ const MAX_BYTES = 1024 * 1024;
 
 export type DownloadSummary = { downloaded: number; failed: number; remaining: number; errors: string[] };
 
-/** Mengunduh paling banyak `limit` ikon yang belum ada atau URL-nya berubah, satu per satu. */
-export async function downloadMissing(pool: Pool, limit = 40, gapMs = 300): Promise<DownloadSummary> {
+/**
+ * Mengunduh paling banyak `limit` ikon yang belum ada atau URL-nya berubah. Gambar datang dari CDN
+ * gambar, bukan dari API Rone, jadi boleh beberapa sekaligus (`concurrency`), tetap dengan jeda kecil.
+ */
+export async function downloadMissing(
+  pool: Pool,
+  limit = 100,
+  concurrency = 4,
+  gapMs = 150,
+): Promise<DownloadSummary> {
   const pendingSql = `FROM asset WHERE source_url IS NOT NULL
     AND (data IS NULL OR fetched_at IS NULL OR source_seen_at > fetched_at)`;
   const { rows } = await pool.query<{ kind: string; ref_id: string; source_url: string }>(
@@ -187,8 +195,14 @@ export async function downloadMissing(pool: Pool, limit = 40, gapMs = 300): Prom
     [limit],
   );
   const summary: DownloadSummary = { downloaded: 0, failed: 0, remaining: 0, errors: [] };
-  for (const [index, row] of rows.entries()) {
-    if (index > 0) await new Promise((r) => setTimeout(r, gapMs));
+  const queue = [...rows];
+  const worker = async () => {
+    for (let row = queue.shift(); row; row = queue.shift()) {
+      await downloadOne(row);
+      await new Promise((r) => setTimeout(r, gapMs));
+    }
+  };
+  async function downloadOne(row: { kind: string; ref_id: string; source_url: string }): Promise<void> {
     const fail = async (reason: string) => {
       summary.failed++;
       if (summary.errors.length < 5) summary.errors.push(`${row.kind} ${row.ref_id}: ${reason}`);
@@ -201,23 +215,23 @@ export async function downloadMissing(pool: Pool, limit = 40, gapMs = 300): Prom
     const url = resolveImageUrl(row.source_url);
     if (!url) {
       await fail("URL tidak diizinkan");
-      continue;
+      return;
     }
     try {
       const res = await fetch(url, { signal: AbortSignal.timeout(15_000), redirect: "error" });
       if (!res.ok) {
         await fail(`HTTP ${res.status}`);
-        continue;
+        return;
       }
       const bytes = new Uint8Array(await res.arrayBuffer());
       if (bytes.length > MAX_BYTES) {
         await fail("gambar terlalu besar");
-        continue;
+        return;
       }
       const type = sniffImage(bytes);
       if (!type) {
         await fail("bukan PNG, JPEG, atau WebP");
-        continue;
+        return;
       }
       const sha = createHash("sha256").update(bytes).digest("hex");
       await pool.query(
@@ -230,6 +244,7 @@ export async function downloadMissing(pool: Pool, limit = 40, gapMs = 300): Prom
       await fail(error instanceof Error ? error.message : String(error));
     }
   }
+  await Promise.all(Array.from({ length: Math.max(1, concurrency) }, worker));
   const left = await pool.query<{ n: string }>(`SELECT count(*) AS n ${pendingSql} AND error IS NULL`);
   summary.remaining = Number(left.rows[0].n);
   return summary;
