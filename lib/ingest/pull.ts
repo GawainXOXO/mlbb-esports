@@ -2,6 +2,7 @@ import type { Pool } from "pg";
 import { type League, RONE_ENDPOINTS, RONE_MASTER_ENDPOINTS, roneGet } from "../sources/rone/client";
 import { logIngest, sourceId } from "./db";
 import { type ImportResult, importPayload } from "./import";
+import { describeMaster, normalizeMaster } from "./master";
 import type { TournamentRef } from "./normalize-schedule";
 
 // Tarikan manual dari tombol admin. Aturan (spesifikasi 4.4, NFR-11):
@@ -37,46 +38,75 @@ export type PullRequest =
 
 export type PullResult = ImportResult & { cached?: boolean };
 
+const MASTER_PAGE_SIZE = 100;
+const MASTER_MAX_PAGES = 5;
+
+type MasterBody = { data?: { total?: number; records?: unknown[] } };
+
 /**
- * "Tarik master data": empat permintaan berurutan dengan jeda, respons disimpan mentah di ingest_log.
+ * "Tarik master data": daftar hero, item, talent, dan battle spell, berhalaman, satu permintaan
+ * pada satu waktu dengan jeda. Respons disimpan mentah lalu diolah oleh normalizeMaster.
  * Endpoint yang sudah tersimpan dalam 5 menit terakhir tidak dipanggil lagi.
  */
 export async function pullMasterRaw(pool: Pool): Promise<string[]> {
   if (!manualPullEnabled()) return ["Tarik data dari Rone sedang dimatikan (RONE_MANUAL_PULL)."];
   const lines: string[] = [];
   const client = await pool.connect();
+  let calls = 0;
   try {
     const rone = await sourceId(client, "rone");
-    for (const [index, endpoint] of RONE_MASTER_ENDPOINTS.entries()) {
-      const cached = await client.query(
-        `SELECT 1 FROM ingest_log WHERE source_id = $1 AND endpoint = $2 AND status_code = 200
-           AND fetched_at > now() - $3::interval`,
-        [rone, endpoint, `${CACHE_MS / 1000} seconds`],
-      );
-      if (cached.rowCount) {
-        lines.push(`${endpoint}: sudah tersimpan dalam 5 menit terakhir`);
-        continue;
+    outer: for (const base of RONE_MASTER_ENDPOINTS) {
+      let collected = 0;
+      let previousFirst: string | null = null;
+      for (let page = 1; page <= MASTER_MAX_PAGES; page++) {
+        const endpoint = `${base}?size=${MASTER_PAGE_SIZE}&index=${page}`;
+        const cached = await client.query<{ payload: MasterBody }>(
+          `SELECT payload FROM ingest_log WHERE source_id = $1 AND endpoint = $2 AND status_code = 200
+             AND fetched_at > now() - $3::interval ORDER BY fetched_at DESC LIMIT 1`,
+          [rone, endpoint, `${CACHE_MS / 1000} seconds`],
+        );
+        let body: MasterBody;
+        if (cached.rows[0]) {
+          body = cached.rows[0].payload;
+        } else {
+          if (calls > 0) await new Promise((r) => setTimeout(r, minIntervalMs() + 500));
+          calls++;
+          try {
+            const res = await roneGet(endpoint);
+            await logIngest(client, {
+              sourceId: rone,
+              endpoint,
+              status: res.status,
+              payload: res.body,
+              error: res.status === 200 ? null : `HTTP ${res.status}`,
+            });
+            if (res.status !== 200) {
+              lines.push(`${base}: gagal (HTTP ${res.status}), berhenti`);
+              break outer;
+            }
+            body = res.body as MasterBody;
+          } catch (error) {
+            lines.push(`${base}: gagal (${error instanceof Error ? error.message : error}), berhenti`);
+            break outer;
+          }
+        }
+        const records = body?.data?.records ?? [];
+        const total = body?.data?.total ?? records.length;
+        const first = JSON.stringify(records[0] ?? null);
+        if (records.length === 0 || first === previousFirst) {
+          if (first === previousFirst) lines.push(`${base}: Rone mengabaikan parameter halaman`);
+          break;
+        }
+        previousFirst = first;
+        collected += records.length;
+        if (collected >= total) break;
       }
-      if (index > 0) await new Promise((r) => setTimeout(r, minIntervalMs() + 500));
-      try {
-        const res = await roneGet(endpoint);
-        await logIngest(client, {
-          sourceId: rone,
-          endpoint,
-          status: res.status,
-          payload: res.body,
-          error: res.status === 200 ? null : `HTTP ${res.status}`,
-        });
-        lines.push(`${endpoint}: ${res.status === 200 ? "tersimpan" : `gagal (HTTP ${res.status})`}`);
-        if (res.status !== 200) break;
-      } catch (error) {
-        lines.push(`${endpoint}: gagal (${error instanceof Error ? error.message : error})`);
-        break;
-      }
+      lines.push(`${base}: ${collected} data tersimpan`);
     }
   } finally {
     client.release();
   }
+  lines.push(describeMaster(await normalizeMaster(pool)));
   return lines;
 }
 

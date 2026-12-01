@@ -89,8 +89,18 @@ async function extractRefs(db: Db, payload: unknown): Promise<AssetRef[]> {
 
 /** Mencatat URL ikon terbaru. Gambar yang sudah tersimpan tidak disentuh di langkah ini. */
 export async function collectAssets(db: Db, payload: unknown, seenAt: Date): Promise<number> {
-  const refs = await extractRefs(db, payload);
-  const unique = new Map(refs.map((r) => [`${r.kind}:${r.refId}`, r]));
+  return collectAssetRefs(db, await extractRefs(db, payload), seenAt);
+}
+
+/** Mencatat URL ikon yang sudah diketahui jenis dan ID-nya (dipakai juga oleh master data). */
+export async function collectAssetRefs(
+  db: Db,
+  refs: { kind: AssetKind; refId: string; url: string | null | undefined }[],
+  seenAt: Date,
+): Promise<number> {
+  const unique = new Map(
+    refs.filter((r): r is AssetRef => Boolean(r.url)).map((r) => [`${r.kind}:${r.refId}`, r]),
+  );
   for (const r of unique.values()) {
     await db.query(
       `INSERT INTO asset (kind, ref_id, source_url, source_seen_at) VALUES ($1, $2, $3, $4)
