@@ -40,6 +40,7 @@ export async function normalizeSchedule(
         tournament_id: ctx.tournamentId,
         stage_id: stageId,
         round_label: m.round ?? (m.week ? `Week ${m.week}` : null),
+        week: m.stage === "Regular Season" ? (m.week ?? null) : null,
         team_a_id: teamA,
         team_b_id: teamB,
         best_of: m.best_of,

@@ -2,6 +2,7 @@ import { isSeriesDecided, scoreFromGames } from "../rules/series";
 import { heroIdFromImage, parseDuration, slugify, teamSlug } from "../sources/rone/parse";
 import type { RoneGame, RoneMatchDetail, RonePlayer } from "../sources/rone/schemas";
 import { type Db, overriddenColumns, uniqueSlug, updateUnlocked } from "./db";
+import { applyPatchDefaults } from "./patch-defaults";
 
 export type MatchSummary = {
   matchId: string;
@@ -346,22 +347,8 @@ async function writeGame(
     );
   }
 
-  // DR-08: Rone tidak memberi patch, jadi bawaan tahap, lalu turnamen, lalu tebakan tanggal.
-  await db.query(
-    `WITH c AS (
-       SELECT ts.patch_id AS sp, t.default_patch_id AS tp,
-              (SELECT p.id FROM patch p WHERE p.server = 'original' AND p.released_on <= s.start_at::date
-               ORDER BY p.released_on DESC LIMIT 1) AS gp
-       FROM series s JOIN tournament t ON t.id = s.tournament_id
-       LEFT JOIN tournament_stage ts ON ts.id = s.stage_id
-       WHERE s.id = $2)
-     UPDATE game SET patch_id = COALESCE(c.sp, c.tp, c.gp),
-            patch_origin = CASE WHEN c.sp IS NOT NULL THEN 'stage_default'
-                                WHEN c.tp IS NOT NULL THEN 'tournament_default'
-                                ELSE 'guessed_by_date' END
-     FROM c WHERE game.id = $1 AND game.patch_id IS NULL AND COALESCE(c.sp, c.tp, c.gp) IS NOT NULL`,
-    [gameId, series.id],
-  );
+  // DR-08: Rone tidak memberi patch, jadi patch diambil dari periode week, tahap, turnamen, atau tanggal.
+  await applyPatchDefaults(db, { gameIds: [gameId] });
 }
 
 export { slugify };

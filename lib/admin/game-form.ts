@@ -1,4 +1,21 @@
 import type { Pool, PoolClient } from "pg";
+import { PERIOD_FOR_SERIES } from "../ingest/patch-defaults";
+
+/** Hero yang dinonaktifkan pada periode week game ini. */
+export async function disabledHeroesForGame(
+  pool: Pool,
+  gameId: string,
+): Promise<{ id: number; name: string }[]> {
+  const { rows } = await pool.query<{ id: number; name: string }>(
+    `SELECT h.id, h.name FROM game g JOIN series s ON s.id = g.series_id
+     JOIN LATERAL (${PERIOD_FOR_SERIES}) pp ON true
+     JOIN patch_period_disabled_hero d ON d.period_id = pp.id
+     JOIN hero h ON h.id = d.hero_id
+     WHERE g.id = $1 ORDER BY h.name`,
+    [gameId],
+  );
+  return rows;
+}
 
 // Data dan penyimpanan form game admin (FR-12). Setiap kolom yang diubah admin dicatat di
 // field_override (supaya sinkronisasi tidak menimpanya, DR-11) dan satu baris audit_log.
@@ -218,6 +235,7 @@ export async function saveGameForm(
       )
     ).rows.map((r) => r.hero_id),
   );
+  const disabled = new Set((await disabledHeroesForGame(pool, data.game.id)).map((h) => h.id));
 
   // DR-05: paling banyak bans_per_team per tim, satu hero sekali per game (ban maupun pick).
   const banRows: { teamId: number; heroId: number; order: number }[] = [];
@@ -228,6 +246,7 @@ export async function saveGameForm(
       const heroId = heroByName.get(name.toLowerCase());
       if (heroId === undefined) errors[field] = `Hero "${name}" tidak dikenal.`;
       else if (picked.has(heroId)) errors[field] = `${name} sudah dipick di game ini.`;
+      else if (disabled.has(heroId)) errors[field] = `${name} dinonaktifkan pada week ini.`;
       else if (used.has(heroId)) errors[field] = `${name} sudah diban.`;
       else {
         used.add(heroId);
@@ -256,10 +275,8 @@ export async function saveGameForm(
     };
 
     const gameChanges: Record<string, unknown> = {};
-    if (
-      input.patchId !== data.game.patch_id ||
-      (input.patchId !== null && data.game.patch_origin !== "manual")
-    ) {
+    // Patch yang sama dengan bawaan week tidak dijadikan manual, supaya tetap ikut bila periode diubah.
+    if (input.patchId !== data.game.patch_id) {
       gameChanges.patch_id = input.patchId;
       gameChanges.patch_origin = input.patchId === null ? null : "manual";
     }

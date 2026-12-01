@@ -5,6 +5,7 @@ import { collectAssets } from "./assets";
 import { ensureTournament, logIngest, setIngestError, sourceId } from "./db";
 import { type MatchSummary, normalizeMatchDetail } from "./normalize-match";
 import { normalizeSchedule, type ScheduleSummary, type TournamentRef } from "./normalize-schedule";
+import { applyPatchDefaults } from "./patch-defaults";
 
 export type PayloadKind = "schedule" | "playoffs" | "match";
 
@@ -90,6 +91,8 @@ export async function importPayload(pool: Pool, input: ImportInput): Promise<Imp
             )
           : flattenDays(RonePlayoffs.parse(input.payload).days, "Playoffs");
       const summary = await normalizeSchedule(db, entries, { tournamentId, sourceId: rone, fetchedAt });
+      // Week atau tahap seri bisa berubah, jadi patch bawaan game di turnamen ini dihitung ulang.
+      await applyPatchDefaults(db, { tournamentId });
       await setIngestError(db, logId, summary.errors.length ? summary.errors.join("; ") : null);
       await collectAssets(db, input.payload, fetchedAt);
       await db.query("COMMIT");

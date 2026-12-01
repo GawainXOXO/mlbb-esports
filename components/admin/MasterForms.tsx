@@ -34,7 +34,6 @@ export function MasterForms({ addPatch, addBattlefield }: { addPatch: Action; ad
           <option value="advanced">advanced</option>
           <option value="tournament">tournament</option>
         </select>
-        <input name="released" type="date" aria-label="Tanggal rilis" className={input} />
         <button type="submit" disabled={patchPending} className={button}>
           Tambah
         </button>

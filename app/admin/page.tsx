@@ -12,6 +12,11 @@ const LINKS = [
     title: "Antrean game",
     desc: "Isi patch, battlefield, sisi biru, ban, war participation, MVP.",
   },
+  {
+    href: "/admin/patches",
+    title: "Patch per week",
+    desc: "Atur patch tiap rentang week dan Playoffs, serta hero yang dinonaktifkan.",
+  },
   { href: "/admin/rone", title: "Data Rone", desc: "Tarik jadwal, detail match, master data, dan ikon." },
 ];
 

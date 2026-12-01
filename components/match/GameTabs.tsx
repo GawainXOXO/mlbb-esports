@@ -234,6 +234,20 @@ function GameView({ game }: { game: GameDetail }) {
           </a>
         )}
         <Badge game={game} />
+        {game.disabled.length > 0 && (
+          <span className="flex w-full flex-wrap items-center gap-1 text-muted">
+            Hero nonaktif:
+            {game.disabled.map((h) =>
+              h.icon ? (
+                <span key={h.hero} className="opacity-60 grayscale">
+                  <Icon src={h.icon} label={h.hero} />
+                </span>
+              ) : (
+                <span key={h.hero}>{h.hero}</span>
+              ),
+            )}
+          </span>
+        )}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">

@@ -1,4 +1,5 @@
 import "server-only";
+import { PERIOD_FOR_SERIES } from "../ingest/patch-defaults";
 import { getPool } from "./index";
 
 /** URL ikon dari tabel asset, dengan ?v=<sha> supaya cache berganti saat gambar berubah. NULL bila belum ada. */
@@ -109,6 +110,7 @@ export type GameDetail = {
   patch_origin: string | null;
   battlefield: string | null;
   blue_team_id: number | null;
+  disabled: { hero: string; icon: string | null }[];
   bans_expected: number;
   vod_url: string | null;
   completeness: "menunggu" | "sebagian" | "lengkap";
@@ -191,6 +193,16 @@ export async function getGames(series: SeriesRow): Promise<GameDetail[]> {
      ORDER BY d.game_id, d.team_id, d.order_no NULLS LAST, d.id`,
     [gameIds],
   );
+  // Hero yang dinonaktifkan pada periode week seri ini (sama untuk semua game di seri).
+  const disabled = await pool.query<{ hero: string; icon: string | null }>(
+    `SELECT h.name AS hero, ${iconUrl("'hero'", "h.id", "ah")} AS icon
+     FROM series s JOIN LATERAL (${PERIOD_FOR_SERIES}) pp ON true
+     JOIN patch_period_disabled_hero d ON d.period_id = pp.id
+     JOIN hero h ON h.id = d.hero_id
+     LEFT JOIN asset ah ON ah.kind = 'hero' AND ah.ref_id = h.id::text
+     WHERE s.id = $1 ORDER BY h.name`,
+    [series.id],
+  );
 
   const num = (v: string | null) => (v == null ? null : Number(v));
   return games.rows.map((g) => {
@@ -230,6 +242,7 @@ export async function getGames(series: SeriesRow): Promise<GameDetail[]> {
       patch_origin: g.patch_origin,
       battlefield: g.battlefield,
       blue_team_id: g.blue_team_id,
+      disabled: disabled.rows,
       bans_expected: g.bans_expected,
       vod_url: g.vod_url,
       completeness: g.completeness,
