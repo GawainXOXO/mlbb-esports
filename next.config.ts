@@ -15,6 +15,19 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
+  // Dev di Docker dengan repo di drive C: memakai polling. Folder besar yang bukan kode tidak dipantau,
+  // supaya pemantau berkas tidak kehabisan memori (ENOMEM) dan kompilasi tidak macet.
+  webpack(config, { dev }) {
+    if (dev) {
+      config.watchOptions = {
+        ...config.watchOptions,
+        poll: 1000,
+        aggregateTimeout: 300,
+        ignored: ["**/node_modules/**", "**/.git/**", "**/.next/**", "**/data/**", "**/db/.pull/**"],
+      };
+    }
+    return config;
+  },
 };
 
 export default nextConfig;

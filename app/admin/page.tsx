@@ -8,9 +8,9 @@ export const dynamic = "force-dynamic";
 
 const LINKS = [
   {
-    href: "/admin/games",
-    title: "Antrean game",
-    desc: "Isi patch, battlefield, sisi biru, ban, war participation, MVP.",
+    href: "/admin/matches",
+    title: "Isi data match",
+    desc: "Per match: patch, battlefield, sisi biru, ban, war participation, MVP.",
   },
   {
     href: "/admin/patches",

@@ -28,8 +28,8 @@ export default async function AdminGamePage({ params }: { params: Promise<{ id: 
   return (
     <div className="max-w-4xl">
       <p className="mb-1 text-xs text-muted">
-        <Link href="/admin/games" className="hover:text-accent">
-          ← Antrean
+        <Link href="/admin/matches" className="hover:text-accent">
+          ← Daftar match
         </Link>{" "}
         · {game.tournament}
       </p>
@@ -58,8 +58,8 @@ export default async function AdminGamePage({ params }: { params: Promise<{ id: 
           Daftar {data.patches.length === 0 ? "patch" : ""}
           {data.patches.length === 0 && data.battlefields.length === 0 ? " dan " : ""}
           {data.battlefields.length === 0 ? "battlefield" : ""} masih kosong. Tambahkan dulu di{" "}
-          <Link href="/admin/games" className="underline">
-            halaman antrean
+          <Link href="/admin/matches" className="underline">
+            halaman daftar match
           </Link>
           .
         </p>

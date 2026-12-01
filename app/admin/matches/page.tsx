@@ -1,0 +1,111 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { MasterForms } from "@/components/admin/MasterForms";
+import { isAdmin } from "@/lib/admin";
+import { getPool } from "@/lib/db";
+import { wibDateLabel, wibTime } from "@/lib/time";
+import { addBattlefieldAction, addPatchAction } from "../game/actions";
+
+export const metadata: Metadata = { title: "Admin: match", robots: { index: false } };
+export const dynamic = "force-dynamic";
+
+type Row = {
+  series_id: string;
+  start_at: Date | null;
+  a: string;
+  b: string;
+  stage: string | null;
+  week: number | null;
+  round_label: string | null;
+  games: number;
+  complete: number;
+  first_open: string | null;
+  first_game: string | null;
+};
+
+/** Daftar per match (seri), dikelompokkan per tahap dan week. Satu match dibuka untuk mengisi semua game-nya. */
+export default async function AdminMatchesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ all?: string }>;
+}) {
+  if (!isAdmin()) notFound();
+  const showAll = (await searchParams).all === "1";
+  const pool = getPool();
+  const { rows } = await pool.query<Row>(
+    `SELECT s.id AS series_id, s.start_at, ta.name AS a, tb.name AS b, st.name AS stage, s.week, s.round_label,
+            count(c.game_id)::int AS games,
+            count(c.game_id) FILTER (WHERE c.completeness = 'lengkap')::int AS complete,
+            (array_agg(c.game_id ORDER BY c.game_no) FILTER (WHERE c.completeness <> 'lengkap'))[1]::text AS first_open,
+            (array_agg(c.game_id ORDER BY c.game_no))[1]::text AS first_game
+     FROM series s
+     JOIN team ta ON ta.id = s.team_a_id JOIN team tb ON tb.id = s.team_b_id
+     LEFT JOIN tournament_stage st ON st.id = s.stage_id
+     JOIN game g ON g.series_id = s.id AND g.status = 'finished'
+     JOIN v_game_completeness c ON c.game_id = g.id
+     GROUP BY s.id, ta.name, tb.name, st.name, st.stage_order
+     ORDER BY st.stage_order NULLS LAST, s.week NULLS LAST, s.start_at`,
+  );
+  const all = rows;
+  const shown = showAll ? all : all.filter((r) => r.complete < r.games);
+  const done = all.filter((r) => r.complete === r.games).length;
+
+  const groups = new Map<string, Row[]>();
+  for (const r of shown) {
+    const key = r.week ? `${r.stage ?? "Regular Season"} · Week ${r.week}` : (r.stage ?? "Lainnya");
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)?.push(r);
+  }
+
+  return (
+    <div className="max-w-4xl space-y-4">
+      <div>
+        <h1 className="text-lg font-extrabold">Isi data match</h1>
+        <p className="text-xs text-muted">
+          {done} dari {all.length} match sudah lengkap. Buka satu match untuk mengisi patch, battlefield, sisi
+          biru, ban, dan war participation tiap game-nya.{" "}
+          <Link href={showAll ? "/admin/matches" : "/admin/matches?all=1"} className="underline">
+            {showAll ? "Sembunyikan yang sudah lengkap" : "Tampilkan semua match"}
+          </Link>
+        </p>
+      </div>
+
+      <MasterForms addPatch={addPatchAction} addBattlefield={addBattlefieldAction} />
+
+      {[...groups].map(([label, items]) => (
+        <section key={label} className="overflow-hidden rounded-sm bg-card shadow-sm">
+          <h2 className="border-b border-line bg-card-alt px-3 py-2 text-xs font-bold uppercase tracking-wide text-muted">
+            {label}
+          </h2>
+          <ul>
+            {items.map((r) => (
+              <li key={r.series_id} className="border-b border-line last:border-b-0">
+                <Link
+                  href={`/admin/game/${r.first_open ?? r.first_game}`}
+                  className="flex items-center gap-3 px-3 py-2 hover:bg-card-alt"
+                >
+                  <span className="w-40 shrink-0 text-xs text-muted">
+                    {r.start_at
+                      ? `${wibDateLabel(r.start_at).replace(/^\w+, /, "")}, ${wibTime(r.start_at)}`
+                      : "TBD"}
+                  </span>
+                  <span className="flex-1 font-semibold">
+                    {r.a} vs {r.b}
+                    {!r.week && r.round_label ? <span className="text-muted"> · {r.round_label}</span> : null}
+                  </span>
+                  <span
+                    className={`text-[11px] font-bold ${r.complete === r.games ? "text-green-600" : "text-accent"}`}
+                  >
+                    {r.complete}/{r.games} game lengkap
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      {shown.length === 0 && <p className="text-muted">Semua match sudah lengkap.</p>}
+    </div>
+  );
+}
