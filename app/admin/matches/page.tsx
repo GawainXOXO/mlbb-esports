@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { MasterForms } from "@/components/admin/MasterForms";
 import { isAdmin } from "@/lib/admin";
 import { getPool } from "@/lib/db";
+import { LEAGUES, type League } from "@/lib/sources/rone/client";
 import { wibDateLabel, wibTime } from "@/lib/time";
 import { addBattlefieldAction, addPatchAction } from "../game/actions";
 
@@ -35,14 +36,20 @@ export default async function AdminMatchesPage({
   const params = await searchParams;
   const showAll = params.all === "1";
   const pool = getPool();
-  // Season = turnamen (misalnya MPL ID Season 18). Bawaan: season terbaru.
+  // Liga (kode liga, misalnya MPL ID) berisi beberapa season (turnamen). Bawaan: season terbaru.
   const seasons = (
-    await pool.query<{ id: number; name: string }>(
-      `SELECT t.id, t.name FROM tournament t
+    await pool.query<{ id: number; name: string; league_code: string | null }>(
+      `SELECT t.id, t.name, t.league_code FROM tournament t
        ORDER BY (SELECT max(start_at) FROM series s WHERE s.tournament_id = t.id) DESC NULLS LAST, t.id DESC`,
     )
   ).rows;
   const season = seasons.find((s) => String(s.id) === params.t) ?? seasons[0];
+  const leagues = new Map<string, typeof seasons>();
+  for (const s of seasons) {
+    const key = s.league_code ?? "lain";
+    if (!leagues.has(key)) leagues.set(key, []);
+    leagues.get(key)?.push(s);
+  }
   const { rows } = await pool.query<Row>(
     `SELECT s.id AS series_id, s.start_at, ta.name AS a, tb.name AS b, st.name AS stage, s.week, s.round_label,
             count(c.game_id)::int AS games,
@@ -78,6 +85,9 @@ export default async function AdminMatchesPage({
   return (
     <div className="max-w-4xl space-y-4">
       <div>
+        <p className="text-xs font-bold uppercase text-muted">
+          {season?.league_code ? (LEAGUES[season.league_code as League] ?? season.league_code) : "Liga"}
+        </p>
         <h1 className="text-lg font-extrabold">{season?.name ?? "Isi data match"}</h1>
         <p className="text-xs text-muted">
           {done} dari {all.length} match di season ini sudah lengkap. Buka satu match untuk mengisi patch,
@@ -89,15 +99,20 @@ export default async function AdminMatchesPage({
       </div>
 
       {seasons.length > 1 && (
-        <nav className="flex flex-wrap gap-2 text-xs" aria-label="Season">
-          {seasons.map((s) => (
-            <Link
-              key={s.id}
-              href={`/admin/matches?t=${s.id}`}
-              className={`rounded-sm px-2 py-1 font-bold ${s.id === season?.id ? "bg-accent text-white" : "bg-card shadow-sm"}`}
-            >
-              {s.name}
-            </Link>
+        <nav className="space-y-1 text-xs" aria-label="Liga dan season">
+          {[...leagues].map(([code, items]) => (
+            <div key={code} className="flex flex-wrap items-center gap-2">
+              <span className="w-16 font-bold uppercase text-muted">{LEAGUES[code as League] ?? code}</span>
+              {items.map((s) => (
+                <Link
+                  key={s.id}
+                  href={`/admin/matches?t=${s.id}`}
+                  className={`rounded-sm px-2 py-1 font-bold ${s.id === season?.id ? "bg-accent text-white" : "bg-card shadow-sm"}`}
+                >
+                  {s.name}
+                </Link>
+              ))}
+            </div>
           ))}
         </nav>
       )}
