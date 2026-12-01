@@ -1,6 +1,7 @@
 import type { Pool } from "pg";
 import { flattenDays } from "../sources/rone/parse";
 import { RoneMatchDetail, RonePlayoffs, RoneSchedule } from "../sources/rone/schemas";
+import { collectAssets } from "./assets";
 import { ensureTournament, logIngest, setIngestError, sourceId } from "./db";
 import { type MatchSummary, normalizeMatchDetail } from "./normalize-match";
 import { normalizeSchedule, type ScheduleSummary, type TournamentRef } from "./normalize-schedule";
@@ -76,6 +77,7 @@ export async function importPayload(pool: Pool, input: ImportInput): Promise<Imp
           ...summary.warnings,
         ].filter(Boolean);
         await setIngestError(db, logId, problems.length ? problems.join("; ") : null);
+        await collectAssets(db, input.payload, fetchedAt);
         await db.query("COMMIT");
         return { ok: true, kind, logId, summary };
       }
@@ -89,6 +91,7 @@ export async function importPayload(pool: Pool, input: ImportInput): Promise<Imp
           : flattenDays(RonePlayoffs.parse(input.payload).days, "Playoffs");
       const summary = await normalizeSchedule(db, entries, { tournamentId, sourceId: rone, fetchedAt });
       await setIngestError(db, logId, summary.errors.length ? summary.errors.join("; ") : null);
+      await collectAssets(db, input.payload, fetchedAt);
       await db.query("COMMIT");
       return { ok: true, kind, logId, summary };
     } catch (error) {

@@ -15,7 +15,7 @@ beforeAll(async () => {
   await pool.query(
     `TRUNCATE ingest_log, field_override, draft_action, game_player_item, game_player_talent, game_player_stat,
               game, series_external_id, series, player_alias, roster_membership, player, team,
-              tournament_stage, tournament, hero, item, emblem, talent RESTART IDENTITY CASCADE`,
+              tournament_stage, tournament, hero, item, emblem, talent, asset RESTART IDENTITY CASCADE`,
   );
 });
 afterAll(() => pool.end());
@@ -52,6 +52,10 @@ describe("impor Rone ke database", () => {
     expect(await count("SELECT count(*) AS n FROM game_player_item")).toBe(60);
     expect(await count("SELECT count(*) AS n FROM game WHERE duration_sec = 651")).toBe(1);
     expect(await count("SELECT count(*) AS n FROM hero WHERE id = 22 AND name = 'Freya'")).toBe(1);
+    // URL ikon dicatat untuk diunduh nanti; gambarnya sendiri belum ada.
+    expect(
+      await count("SELECT count(*) AS n FROM asset WHERE kind = 'hero' AND ref_id = '22' AND data IS NULL"),
+    ).toBe(1);
   });
 
   it("impor ulang tidak mengubah apa pun (idempoten)", async () => {

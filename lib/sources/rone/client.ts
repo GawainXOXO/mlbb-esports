@@ -40,3 +40,11 @@ export const RONE_ENDPOINTS = {
   playoffs: (league: League) => `/api/esports/${league}/playoffs`,
   match: (league: League, id: string) => `/api/esports/${league}/matches/${encodeURIComponent(id)}`,
 };
+
+/** Master data (nama hero, item, emblem, battle spell). Disimpan mentah dulu, dinormalkan terpisah. */
+export const RONE_MASTER_ENDPOINTS = [
+  "/api/heroes",
+  "/api/academy/equipment",
+  "/api/academy/emblems",
+  "/api/academy/spells",
+] as const;

@@ -15,6 +15,10 @@ next-env.d.ts
 # Respons Rone yang disimpan untuk diimpor: data lokal, tidak masuk repo.
 data/
 
-# Repo publik: ikon, logo, dan aset Moonton TIDAK BOLEH masuk git (spesifikasi 2.11).
-public/img/*
-!public/img/.gitkeep
+# Ikon dan aset game tidak disimpan di repo; ikon ada di database (tabel asset).
+public/**/*.png
+public/**/*.jpg
+public/**/*.jpeg
+public/**/*.webp
+public/**/*.gif
+

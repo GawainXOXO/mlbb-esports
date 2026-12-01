@@ -1,5 +1,6 @@
 import type { Pool } from "pg";
-import { type League, RONE_ENDPOINTS, roneGet } from "../sources/rone/client";
+import { type League, RONE_ENDPOINTS, RONE_MASTER_ENDPOINTS, roneGet } from "../sources/rone/client";
+import { logIngest, sourceId } from "./db";
 import { type ImportResult, importPayload } from "./import";
 import type { TournamentRef } from "./normalize-schedule";
 
@@ -35,6 +36,49 @@ export type PullRequest =
     };
 
 export type PullResult = ImportResult & { cached?: boolean };
+
+/**
+ * "Tarik master data": empat permintaan berurutan dengan jeda, respons disimpan mentah di ingest_log.
+ * Endpoint yang sudah tersimpan dalam 5 menit terakhir tidak dipanggil lagi.
+ */
+export async function pullMasterRaw(pool: Pool): Promise<string[]> {
+  if (!manualPullEnabled()) return ["Tarik data dari Rone sedang dimatikan (RONE_MANUAL_PULL)."];
+  const lines: string[] = [];
+  const client = await pool.connect();
+  try {
+    const rone = await sourceId(client, "rone");
+    for (const [index, endpoint] of RONE_MASTER_ENDPOINTS.entries()) {
+      const cached = await client.query(
+        `SELECT 1 FROM ingest_log WHERE source_id = $1 AND endpoint = $2 AND status_code = 200
+           AND fetched_at > now() - $3::interval`,
+        [rone, endpoint, `${CACHE_MS / 1000} seconds`],
+      );
+      if (cached.rowCount) {
+        lines.push(`${endpoint}: sudah tersimpan dalam 5 menit terakhir`);
+        continue;
+      }
+      if (index > 0) await new Promise((r) => setTimeout(r, minIntervalMs() + 500));
+      try {
+        const res = await roneGet(endpoint);
+        await logIngest(client, {
+          sourceId: rone,
+          endpoint,
+          status: res.status,
+          payload: res.body,
+          error: res.status === 200 ? null : `HTTP ${res.status}`,
+        });
+        lines.push(`${endpoint}: ${res.status === 200 ? "tersimpan" : `gagal (HTTP ${res.status})`}`);
+        if (res.status !== 200) break;
+      } catch (error) {
+        lines.push(`${endpoint}: gagal (${error instanceof Error ? error.message : error})`);
+        break;
+      }
+    }
+  } finally {
+    client.release();
+  }
+  return lines;
+}
 
 /** Dipanggil tombol admin. */
 export async function pullOnce(pool: Pool, req: PullRequest): Promise<PullResult> {

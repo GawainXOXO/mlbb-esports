@@ -6,7 +6,7 @@ import { isAdmin } from "@/lib/admin";
 import { getPool } from "@/lib/db";
 import { manualPullEnabled } from "@/lib/ingest/pull";
 import { LEAGUES } from "@/lib/sources/rone/client";
-import { importFileAction, pullAction } from "./actions";
+import { downloadIconsAction, importFileAction, pullAction, pullMasterAction } from "./actions";
 
 export const metadata: Metadata = { title: "Admin: data Rone", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -147,7 +147,20 @@ export default async function AdminRonePage() {
         )}
       </Section>
 
-      <Section title="3. Cadangan: impor berkas JSON">
+      <Section title="3. Master data dan ikon">
+        <p className="text-xs text-muted">
+          Satu klik mengambil 4 daftar dari Rone berurutan dengan jeda, lalu disimpan mentah untuk diolah.
+        </p>
+        <ActionForm action={pullMasterAction} label="Tarik master data" />
+        <p className="text-xs text-muted">
+          Ikon hero, item, emblem, talent, dan logo tim disimpan di database (bukan di repo). Satu klik
+          mengunduh sampai 40 ikon yang belum ada atau gambarnya berubah. Tarik data match terbaru dulu,
+          karena sebagian URL ikon dari Rone hanya berlaku beberapa jam.
+        </p>
+        <ActionForm action={downloadIconsAction} label="Unduh ikon" />
+      </Section>
+
+      <Section title="4. Cadangan: impor berkas JSON">
         <p className="text-xs text-muted">
           Buka URL Rone di browser, simpan hasilnya sebagai berkas .json (Ctrl+S), lalu unggah di sini.
           Contoh: <code>https://arena.rone.dev/api/esports/id/schedule</code>, <code>.../id/playoffs</code>,{" "}

@@ -1,6 +1,12 @@
 import "server-only";
 import { getPool } from "./index";
 
+/** URL ikon dari tabel asset, dengan ?v=<sha> supaya cache berganti saat gambar berubah. NULL bila belum ada. */
+function iconUrl(kind: string, id: string, alias: string): string {
+  return `CASE WHEN ${alias}.sha256 IS NOT NULL
+            THEN '/img/' || ${kind} || '/' || ${id}::text || '?v=' || left(${alias}.sha256, 10) END`;
+}
+
 export type SeriesRow = {
   id: string;
   slug: string;
@@ -73,9 +79,11 @@ export type PlayerLine = {
   participation_pct: string | null;
   participation_origin: "official" | "estimated" | null;
   is_mvp: boolean;
+  hero_icon: string | null;
   emblem: string | null;
-  items: { slot: number; id: number; name: string }[];
-  talents: { id: number; name: string }[];
+  emblem_icon: string | null;
+  items: { slot: number; id: number; name: string; icon: string | null }[];
+  talents: { id: number; name: string; icon: string | null }[];
 };
 
 export type TeamSide = {
@@ -131,20 +139,28 @@ export async function getGames(series: SeriesRow): Promise<GameDetail[]> {
   const [stats, totals] = await Promise.all([
     pool.query<PlayerLine & { game_id: string; team_id: number }>(
       `SELECT s.game_id, s.team_id, s.player_id, pl.nickname AS player, pl.slug AS player_slug,
-              h.name AS hero, (h.id < 0) AS hero_provisional,
+              h.name AS hero, (h.id < 0) AS hero_provisional, ${iconUrl("'hero'", "h.id", "ah")} AS hero_icon,
               s.kills, s.deaths, s.assists, s.gold, s.damage_dealt, s.damage_taken, s.tower_damage,
               vp.participation_pct, vp.participation_origin, s.is_mvp, e.name AS emblem,
-              COALESCE((SELECT json_agg(json_build_object('slot', i.slot_no, 'id', i.item_id, 'name', it.name)
+              ${iconUrl("'emblem'", "e.id", "ae")} AS emblem_icon,
+              COALESCE((SELECT json_agg(json_build_object('slot', i.slot_no, 'id', i.item_id, 'name', it.name,
+                                                          'icon', ${iconUrl("'item'", "i.item_id", "ai")})
                                  ORDER BY i.slot_no)
                         FROM game_player_item i JOIN item it ON it.id = i.item_id
+                        LEFT JOIN asset ai ON ai.kind = 'item' AND ai.ref_id = i.item_id::text
                         WHERE i.game_id = s.game_id AND i.player_id = s.player_id), '[]') AS items,
-              COALESCE((SELECT json_agg(json_build_object('id', gt.talent_id, 'name', t.name) ORDER BY gt.talent_id)
+              COALESCE((SELECT json_agg(json_build_object('id', gt.talent_id, 'name', t.name,
+                                                          'icon', ${iconUrl("'talent'", "gt.talent_id", "atl")})
+                                 ORDER BY gt.talent_id)
                         FROM game_player_talent gt JOIN talent t ON t.id = gt.talent_id
+                        LEFT JOIN asset atl ON atl.kind = 'talent' AND atl.ref_id = gt.talent_id::text
                         WHERE gt.game_id = s.game_id AND gt.player_id = s.player_id), '[]') AS talents
        FROM game_player_stat s
        JOIN player pl ON pl.id = s.player_id
        JOIN hero h ON h.id = s.hero_id
+       LEFT JOIN asset ah ON ah.kind = 'hero' AND ah.ref_id = h.id::text
        LEFT JOIN emblem e ON e.id = s.emblem_id
+       LEFT JOIN asset ae ON ae.kind = 'emblem' AND ae.ref_id = e.id::text
        LEFT JOIN v_game_player_participation vp ON vp.game_id = s.game_id AND vp.player_id = s.player_id
        WHERE s.game_id = ANY($1::bigint[])
        ORDER BY s.game_id, s.team_id, s.player_id`,

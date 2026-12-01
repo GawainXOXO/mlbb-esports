@@ -3,8 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { isAdmin } from "@/lib/admin";
 import { getPool } from "@/lib/db";
+import { collectFromLogs, downloadMissing } from "@/lib/ingest/assets";
 import { describeResult, importPayload } from "@/lib/ingest/import";
-import { pullOnce } from "@/lib/ingest/pull";
+import { pullMasterRaw, pullOnce } from "@/lib/ingest/pull";
 import { isLeague } from "@/lib/sources/rone/client";
 
 export type ActionState = { ok: boolean; message: string } | null;
@@ -43,6 +44,34 @@ export async function pullAction(_prev: ActionState, form: FormData): Promise<Ac
     return {
       ok: result.ok,
       message: `${result.cached ? "(dari cache 5 menit) " : ""}${describeResult(result)}`,
+    };
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+export async function pullMasterAction(_prev: ActionState, _form: FormData): Promise<ActionState> {
+  if (!isAdmin()) return { ok: false, message: "Tidak diizinkan." };
+  const lines = await pullMasterRaw(getPool());
+  return { ok: !lines.some((l) => /gagal|dimatikan/.test(l)), message: lines.join("\n") };
+}
+
+export async function downloadIconsAction(_prev: ActionState, _form: FormData): Promise<ActionState> {
+  if (!isAdmin()) return { ok: false, message: "Tidak diizinkan." };
+  try {
+    const pool = getPool();
+    await collectFromLogs(pool);
+    const s = await downloadMissing(pool, 40);
+    revalidatePath("/", "layout");
+    return {
+      ok: s.failed === 0,
+      message: [
+        `${s.downloaded} ikon tersimpan, ${s.failed} gagal, ${s.remaining} masih menunggu.`,
+        s.remaining > 0 ? "Klik lagi untuk melanjutkan." : "",
+        ...s.errors,
+      ]
+        .filter(Boolean)
+        .join("\n"),
     };
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : String(error) };

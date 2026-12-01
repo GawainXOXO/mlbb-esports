@@ -28,6 +28,42 @@ function Badge({ game }: { game: GameDetail }) {
   );
 }
 
+/** Ikon dari /img (database). Bila belum diunduh, tampil nama singkatnya sebagai teks. */
+function Icon({
+  src,
+  label,
+  round,
+  small,
+  large,
+}: {
+  src: string | null;
+  label: string;
+  round?: boolean;
+  small?: boolean;
+  large?: boolean;
+}) {
+  const size = large ? 28 : small ? 16 : 22;
+  if (!src) {
+    return (
+      <span className="rounded-sm bg-card-alt px-1 text-[10px] leading-[22px] text-muted" title={label}>
+        {label}
+      </span>
+    );
+  }
+  return (
+    // biome-ignore lint/performance/noImgElement: ikon kecil dari rute /img sendiri, sudah di-cache.
+    <img
+      src={src}
+      alt={label}
+      title={label}
+      width={size}
+      height={size}
+      loading="lazy"
+      className={`${round ? "rounded-full" : "rounded-sm"} bg-card-alt object-cover`}
+    />
+  );
+}
+
 function Empty() {
   return (
     <span className="text-muted" title="belum tersedia">
@@ -99,24 +135,22 @@ function StatsTable({ side, maxima }: { side: TeamSide; maxima: Map<string, numb
                 <span className="font-semibold">{p.player}</span>
                 {p.is_mvp && <span className="ml-1 text-[10px] font-bold text-amber-500">MVP</span>}
                 <span className="mt-0.5 flex flex-wrap gap-1">
+                  {p.emblem && <Icon src={p.emblem_icon} label={p.emblem} round />}
                   {p.items.map((i) => (
-                    <span
-                      key={i.slot}
-                      className="rounded-sm bg-card-alt px-1 text-[10px] text-muted"
-                      title={i.name}
-                    >
-                      {i.name}
-                    </span>
+                    <Icon key={i.slot} src={i.icon} label={i.name} />
                   ))}
-                  {p.emblem && (
-                    <span className="rounded-sm border border-line px-1 text-[10px] text-muted">
-                      {p.emblem}
-                    </span>
-                  )}
+                  {p.talents
+                    .filter((t) => t.icon)
+                    .map((t) => (
+                      <Icon key={t.id} src={t.icon} label={t.name} round small />
+                    ))}
                 </span>
               </td>
               <td className="px-2 py-1.5">
-                {p.hero}
+                <span className="flex items-center gap-1.5">
+                  {p.hero_icon && <Icon src={p.hero_icon} label={p.hero} large />}
+                  {p.hero}
+                </span>
                 {p.hero_provisional && (
                   <span className="ml-1 text-[10px] text-muted" title="ID hero belum dipastikan">
                     (sementara)
