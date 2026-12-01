@@ -29,11 +29,20 @@ type Row = {
 export default async function AdminMatchesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ all?: string }>;
+  searchParams: Promise<{ all?: string; t?: string }>;
 }) {
   if (!isAdmin()) notFound();
-  const showAll = (await searchParams).all === "1";
+  const params = await searchParams;
+  const showAll = params.all === "1";
   const pool = getPool();
+  // Season = turnamen (misalnya MPL ID Season 18). Bawaan: season terbaru.
+  const seasons = (
+    await pool.query<{ id: number; name: string }>(
+      `SELECT t.id, t.name FROM tournament t
+       ORDER BY (SELECT max(start_at) FROM series s WHERE s.tournament_id = t.id) DESC NULLS LAST, t.id DESC`,
+    )
+  ).rows;
+  const season = seasons.find((s) => String(s.id) === params.t) ?? seasons[0];
   const { rows } = await pool.query<Row>(
     `SELECT s.id AS series_id, s.start_at, ta.name AS a, tb.name AS b, st.name AS stage, s.week, s.round_label,
             count(c.game_id)::int AS games,
@@ -49,9 +58,12 @@ export default async function AdminMatchesPage({
      JOIN game g ON g.series_id = s.id AND g.status = 'finished'
      JOIN v_game_completeness c ON c.game_id = g.id
      LEFT JOIN team tw ON tw.id = g.winner_team_id
+     WHERE s.tournament_id = $1
      GROUP BY s.id, ta.name, tb.name, st.name, st.stage_order
      ORDER BY st.stage_order NULLS LAST, s.week NULLS LAST, s.start_at`,
+    [season?.id ?? 0],
   );
+  const q = (all: boolean) => `/admin/matches?t=${season?.id ?? ""}${all ? "&all=1" : ""}`;
   const all = rows;
   const shown = showAll ? all : all.filter((r) => r.complete < r.games);
   const done = all.filter((r) => r.complete === r.games).length;
@@ -66,15 +78,29 @@ export default async function AdminMatchesPage({
   return (
     <div className="max-w-4xl space-y-4">
       <div>
-        <h1 className="text-lg font-extrabold">Isi data match</h1>
+        <h1 className="text-lg font-extrabold">{season?.name ?? "Isi data match"}</h1>
         <p className="text-xs text-muted">
-          {done} dari {all.length} match sudah lengkap. Buka satu match untuk mengisi patch, battlefield, sisi
-          biru, ban, dan war participation tiap game-nya.{" "}
-          <Link href={showAll ? "/admin/matches" : "/admin/matches?all=1"} className="underline">
+          {done} dari {all.length} match di season ini sudah lengkap. Buka satu match untuk mengisi patch,
+          battlefield, sisi biru, ban, dan war participation tiap game-nya.{" "}
+          <Link href={q(!showAll)} className="underline">
             {showAll ? "Sembunyikan yang sudah lengkap" : "Tampilkan semua match"}
           </Link>
         </p>
       </div>
+
+      {seasons.length > 1 && (
+        <nav className="flex flex-wrap gap-2 text-xs" aria-label="Season">
+          {seasons.map((s) => (
+            <Link
+              key={s.id}
+              href={`/admin/matches?t=${s.id}`}
+              className={`rounded-sm px-2 py-1 font-bold ${s.id === season?.id ? "bg-accent text-white" : "bg-card shadow-sm"}`}
+            >
+              {s.name}
+            </Link>
+          ))}
+        </nav>
+      )}
 
       <MasterForms addPatch={addPatchAction} addBattlefield={addBattlefieldAction} />
 
