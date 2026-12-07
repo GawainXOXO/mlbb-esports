@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { MasterForms } from "@/components/admin/MasterForms";
 import { PeriodRow } from "@/components/admin/PeriodRow";
-import { isAdmin } from "@/lib/admin";
-import { loadPeriodPage } from "@/lib/admin/patch-periods";
-import { getPool } from "@/lib/db";
+import { adminApi, requireAdmin } from "@/lib/admin";
+import type { PeriodPage } from "@/lib/admin/patch-periods";
 import { addBattlefieldAction, addPatchAction } from "../game/actions";
 import { deletePeriodAction, savePeriodAction } from "./actions";
 
@@ -13,9 +11,9 @@ export const metadata: Metadata = { title: "Admin: patch per week", robots: { in
 export const dynamic = "force-dynamic";
 
 export default async function AdminPatchesPage({ searchParams }: { searchParams: Promise<{ t?: string }> }) {
-  if (!isAdmin()) notFound();
-  const t = Number((await searchParams).t);
-  const data = await loadPeriodPage(getPool(), Number.isInteger(t) ? t : null);
+  const admin = await requireAdmin();
+  const t = (await searchParams).t;
+  const data = await adminApi<PeriodPage>(`/admin/patch-periods${t ? `?t=${encodeURIComponent(t)}` : ""}`);
 
   return (
     <div className="max-w-5xl space-y-4">
@@ -43,7 +41,9 @@ export default async function AdminPatchesPage({ searchParams }: { searchParams:
         </nav>
       )}
 
-      <MasterForms addPatch={addPatchAction} addBattlefield={addBattlefieldAction} />
+      {admin.role === "superadmin" && (
+        <MasterForms addPatch={addPatchAction} addBattlefield={addBattlefieldAction} />
+      )}
 
       <datalist id="heroes">
         {data.heroes.map((h) => (

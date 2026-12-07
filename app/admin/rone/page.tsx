@@ -1,10 +1,7 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { PullAllQueue } from "@/components/admin/PullAllQueue";
-import { isAdmin } from "@/lib/admin";
-import { getPool } from "@/lib/db";
-import { manualPullEnabled } from "@/lib/ingest/pull";
+import { adminApi, requireAdmin } from "@/lib/admin";
 import { LEAGUES } from "@/lib/sources/rone/client";
 import { downloadIconsAction, importFileAction, pullAction, pullMasterAction } from "./actions";
 
@@ -62,31 +59,12 @@ function TournamentFields() {
 }
 
 export default async function AdminRonePage() {
-  if (!isAdmin()) notFound();
-  const pool = getPool();
-  const [pending, logs] = await Promise.all([
-    pool.query<{ external_id: string; label: string; start_at: Date | null }>(
-      `SELECT e.external_id, ta.name || ' vs ' || tb.name AS label, s.start_at
-       FROM series s
-       JOIN series_external_id e ON e.series_id = s.id
-       JOIN data_source d ON d.id = e.source_id AND d.code = 'rone'
-       JOIN team ta ON ta.id = s.team_a_id JOIN team tb ON tb.id = s.team_b_id
-       WHERE s.status = 'finished' AND NOT EXISTS (SELECT 1 FROM game g WHERE g.series_id = s.id)
-       ORDER BY s.start_at DESC LIMIT 200`,
-    ),
-    pool.query<{
-      id: string;
-      endpoint: string;
-      status_code: number | null;
-      fetched_at: Date;
-      error: string | null;
-    }>(
-      `SELECT l.id, l.endpoint, l.status_code, l.fetched_at, l.error FROM ingest_log l
-       ORDER BY l.id DESC LIMIT 10`,
-    ),
-  ]);
-  const enabled = manualPullEnabled();
-
+  await requireAdmin("superadmin");
+  const { pending, logs, enabled } = await adminApi<{
+    pending: { external_id: string; label: string; start_at: string | null }[];
+    logs: { id: string; endpoint: string; status_code: number | null; error: string | null }[];
+    enabled: boolean;
+  }>("/admin/rone/status");
   return (
     <div className="max-w-3xl">
       <h1 className="mb-3 text-lg font-extrabold">Data Rone Arena</h1>
@@ -121,16 +99,14 @@ export default async function AdminRonePage() {
             ID match Rone <input name="matchId" required placeholder="1038" className={input} />
           </label>
         </ActionForm>
-        {pending.rows.length > 0 && (
+        {pending.length > 0 && (
           <div className="space-y-2">
-            {enabled && (
-              <PullAllQueue matchIds={pending.rows.map((s) => s.external_id)} action={pullAction} />
-            )}
+            {enabled && <PullAllQueue matchIds={pending.map((s) => s.external_id)} action={pullAction} />}
             <p className="mb-1 text-xs text-muted">
-              Seri selesai yang belum punya detail game ({pending.rows.length}):
+              Seri selesai yang belum punya detail game ({pending.length}):
             </p>
             <ul className="divide-y divide-line">
-              {pending.rows.slice(0, 20).map((s) => (
+              {pending.slice(0, 20).map((s) => (
                 <li key={s.external_id} className="flex items-start justify-between gap-3 py-1.5">
                   <span>
                     {s.label} <span className="text-xs text-muted">#{s.external_id}</span>
@@ -174,14 +150,14 @@ export default async function AdminRonePage() {
 
       <Section title="Riwayat terakhir">
         <ul className="divide-y divide-line text-xs">
-          {logs.rows.map((l) => (
+          {logs.map((l) => (
             <li key={l.id} className="py-1.5">
               <span className="tabular-nums text-muted">#{l.id}</span> <code>{l.endpoint}</code>{" "}
               <span className="text-muted">{l.status_code ?? "berkas"}</span>
               {l.error && <span className="block text-accent">{l.error}</span>}
             </li>
           ))}
-          {logs.rows.length === 0 && <li className="py-1.5 text-muted">Belum ada.</li>}
+          {logs.length === 0 && <li className="py-1.5 text-muted">Belum ada.</li>}
         </ul>
       </Section>
     </div>

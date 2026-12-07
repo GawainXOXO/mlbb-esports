@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { MasterForms } from "@/components/admin/MasterForms";
-import { isAdmin } from "@/lib/admin";
-import { getPool } from "@/lib/db";
+import { adminApi, requireAdmin } from "@/lib/admin";
 import { LEAGUES, type League } from "@/lib/sources/rone/client";
 import { wibDateLabel, wibTime } from "@/lib/time";
 import { addBattlefieldAction, addPatchAction } from "../game/actions";
@@ -13,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 type Row = {
   series_id: string;
-  start_at: Date | null;
+  start_at: string | null;
   a: string;
   b: string;
   stage: string | null;
@@ -32,44 +30,21 @@ export default async function AdminMatchesPage({
 }: {
   searchParams: Promise<{ all?: string; t?: string }>;
 }) {
-  if (!isAdmin()) notFound();
+  const admin = await requireAdmin();
   const params = await searchParams;
   const showAll = params.all === "1";
-  const pool = getPool();
-  // Liga (kode liga, misalnya MPL ID) berisi beberapa season (turnamen). Bawaan: season terbaru.
-  const seasons = (
-    await pool.query<{ id: number; name: string; league_code: string | null }>(
-      `SELECT t.id, t.name, t.league_code FROM tournament t
-       ORDER BY (SELECT max(start_at) FROM series s WHERE s.tournament_id = t.id) DESC NULLS LAST, t.id DESC`,
-    )
-  ).rows;
-  const season = seasons.find((s) => String(s.id) === params.t) ?? seasons[0];
+  // Hanya season yang boleh diakses admin ini (dari API). Bawaan: season terbaru.
+  const { seasons, season, rows } = await adminApi<{
+    seasons: { id: number; name: string; league_code: string | null }[];
+    season: { id: number; name: string; league_code: string | null } | null;
+    rows: Row[];
+  }>(`/admin/matches${params.t ? `?t=${encodeURIComponent(params.t)}` : ""}`);
   const leagues = new Map<string, typeof seasons>();
   for (const s of seasons) {
     const key = s.league_code ?? "lain";
     if (!leagues.has(key)) leagues.set(key, []);
     leagues.get(key)?.push(s);
   }
-  const { rows } = await pool.query<Row>(
-    `SELECT s.id AS series_id, s.start_at, ta.name AS a, tb.name AS b, st.name AS stage, s.week, s.round_label,
-            count(c.game_id)::int AS games,
-            count(c.game_id) FILTER (WHERE c.completeness = 'lengkap')::int AS complete,
-            (array_agg(c.game_id ORDER BY c.game_no) FILTER (WHERE c.completeness <> 'lengkap'))[1]::text AS first_open,
-            (array_agg(c.game_id ORDER BY c.game_no))[1]::text AS first_game,
-            json_agg(json_build_object('id', c.game_id::text, 'no', c.game_no,
-                                       'done', c.completeness = 'lengkap', 'winner', tw.name)
-                     ORDER BY c.game_no) AS game_list
-     FROM series s
-     JOIN team ta ON ta.id = s.team_a_id JOIN team tb ON tb.id = s.team_b_id
-     LEFT JOIN tournament_stage st ON st.id = s.stage_id
-     JOIN game g ON g.series_id = s.id AND g.status = 'finished'
-     JOIN v_game_completeness c ON c.game_id = g.id
-     LEFT JOIN team tw ON tw.id = g.winner_team_id
-     WHERE s.tournament_id = $1
-     GROUP BY s.id, ta.name, tb.name, st.name, st.stage_order
-     ORDER BY st.stage_order NULLS LAST, s.week NULLS LAST, s.start_at`,
-    [season?.id ?? 0],
-  );
   const q = (all: boolean) => `/admin/matches?t=${season?.id ?? ""}${all ? "&all=1" : ""}`;
   const all = rows;
   const shown = showAll ? all : all.filter((r) => r.complete < r.games);
@@ -117,7 +92,9 @@ export default async function AdminMatchesPage({
         </nav>
       )}
 
-      <MasterForms addPatch={addPatchAction} addBattlefield={addBattlefieldAction} />
+      {admin.role === "superadmin" && (
+        <MasterForms addPatch={addPatchAction} addBattlefield={addBattlefieldAction} />
+      )}
 
       {[...groups].map(([label, items]) => (
         <section key={label} className="overflow-hidden rounded-sm bg-card shadow-sm">
@@ -132,7 +109,7 @@ export default async function AdminMatchesPage({
               >
                 <span className="w-40 shrink-0 text-xs text-muted">
                   {r.start_at
-                    ? `${wibDateLabel(r.start_at).replace(/^\w+, /, "")}, ${wibTime(r.start_at)}`
+                    ? `${wibDateLabel(new Date(r.start_at)).replace(/^\w+, /, "")}, ${wibTime(new Date(r.start_at))}`
                     : "TBD"}
                 </span>
                 <Link

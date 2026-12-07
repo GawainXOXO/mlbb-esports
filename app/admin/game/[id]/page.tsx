@@ -2,26 +2,25 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { GameFormClient } from "@/components/admin/GameFormClient";
-import { isAdmin } from "@/lib/admin";
-import { loadGameForm } from "@/lib/admin/game-form";
-import { getPool } from "@/lib/db";
+import { ApiError, adminApi, requireAdmin } from "@/lib/admin";
+import type { GameForm } from "@/lib/admin/game-form";
 import { saveGameAction } from "../actions";
 
 export const metadata: Metadata = { title: "Admin: isi game", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
 export default async function AdminGamePage({ params }: { params: Promise<{ id: string }> }) {
-  if (!isAdmin()) notFound();
-  const pool = getPool();
-  const data = await loadGameForm(pool, (await params).id);
-  if (!data) notFound();
+  await requireAdmin();
+  const id = (await params).id;
+  if (!/^\d{1,18}$/.test(id)) notFound();
+  // API memeriksa apakah game ini milik season yang boleh diakses admin; bila tidak, halaman 404.
+  const { data, siblings } = await adminApi<{ data: GameForm; siblings: { id: string; game_no: number }[] }>(
+    `/admin/games/${id}`,
+  ).catch((e) => {
+    if (e instanceof ApiError && e.status === 404) notFound();
+    throw e;
+  });
   const { game, teams } = data;
-
-  // Game lain di seri ini, untuk pindah cepat.
-  const siblings = await pool.query<{ id: string; game_no: number }>(
-    "SELECT id, game_no FROM game WHERE series_id = $1 ORDER BY game_no",
-    [game.series_id],
-  );
   const bansByTeam: Record<number, string[]> = {};
   for (const t of teams) bansByTeam[t.id] = data.bans.filter((b) => b.team_id === t.id).map((b) => b.hero);
 
@@ -37,7 +36,7 @@ export default async function AdminGamePage({ params }: { params: Promise<{ id: 
         {teams[0].name} vs {teams[1].name}, game {game.game_no}
       </h1>
       <p className="mb-3 flex gap-2 text-xs">
-        {siblings.rows.map((s) => (
+        {siblings.map((s) => (
           <Link
             key={s.id}
             href={`/admin/game/${s.id}`}
