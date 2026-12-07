@@ -1,6 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 
 // Sisi Next.js untuk admin. Next.js tidak memeriksa password atau izin sendiri: ia hanya menyimpan
 // tiket login di cookie httpOnly dan meneruskannya ke backend API, yang memutuskan semuanya.
@@ -67,22 +67,25 @@ export async function getAdmin(): Promise<AdminSession | null> {
 }
 
 /**
- * Halaman admin tanpa login menjawab 404, supaya tidak ada petunjuk bahwa halaman itu ada.
- * Superadmin yang belum mengaktifkan 2FA diarahkan ke halaman pendaftaran 2FA.
+ * Pengunjung tanpa login (atau yang loginnya belum lengkap) dikembalikan ke beranda, tanpa petunjuk
+ * bahwa halaman admin ada. Superadmin yang sudah lolos password tapi belum mengaktifkan 2FA diarahkan
+ * ke halaman pendaftaran 2FA. Editor yang membuka halaman khusus superadmin kembali ke /admin.
  */
 export async function requireAdmin(role?: "superadmin"): Promise<AdminSession> {
   const admin = await getAdmin();
-  if (!admin || (role && admin.role !== role)) notFound();
+  if (!admin) redirect("/");
   if (admin.needs2fa) redirect("/admin/2fa");
+  if (role && admin.role !== role) redirect("/admin");
   return admin;
 }
 
-/** Panggilan API atas nama admin yang login. 401/403 dari API menjadi 404 di halaman. */
+/** Panggilan API atas nama admin yang login. Ditolak API (401/403) berarti kembali ke beranda. */
 export async function adminApi<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   try {
     return await apiFetch<T>(path, { ...init, token: await token() });
   } catch (error) {
-    if (error instanceof ApiError && (error.status === 401 || error.status === 403)) notFound();
+    if (error instanceof ApiError && error.status === 401) redirect("/");
+    if (error instanceof ApiError && error.status === 403) redirect("/admin");
     throw error;
   }
 }

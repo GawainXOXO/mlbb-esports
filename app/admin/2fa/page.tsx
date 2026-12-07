@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { TwoFactorSetup } from "@/components/admin/TwoFactorSetup";
 import { getAdmin } from "@/lib/admin";
 import { startSetupAction, verifyAction } from "./actions";
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function TwoFactorPage() {
   const admin = await getAdmin();
-  if (!admin) notFound();
+  if (!admin) redirect("/");
   if (!admin.needs2fa) redirect("/admin");
   return (
     <div className="mx-auto max-w-md space-y-3 rounded bg-card p-6 shadow-sm">
