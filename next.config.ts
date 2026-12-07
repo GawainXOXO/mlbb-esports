@@ -15,6 +15,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
+  // Build produksi tetap memakai Turbopack; konfigurasi webpack di bawah hanya untuk dev di Docker.
+  turbopack: {},
   // Dev di Docker dengan repo di drive C: memakai polling. Folder besar yang bukan kode tidak dipantau,
   // supaya pemantau berkas tidak kehabisan memori (ENOMEM) dan kompilasi tidak macet.
   webpack(config, { dev }) {
