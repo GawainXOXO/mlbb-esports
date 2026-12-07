@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { GameTabs } from "@/components/match/GameTabs";
 import { TeamLogo } from "@/components/TeamLogo";
 import { getGames, getSeries } from "@/lib/db/matches";
+import { eventHref, teamHref } from "@/lib/links";
 import { wibDateLabel, wibTime } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
@@ -37,7 +39,12 @@ export default async function MatchPage({
     <div>
       <header className="mb-4 rounded-sm bg-card px-4 py-4 shadow-sm">
         <p className="text-center text-xs text-muted">
-          {series.tournament}
+          <Link
+            href={eventHref({ id: series.tournament_id, slug: series.tournament_slug })}
+            className="hover:text-accent"
+          >
+            {series.tournament}
+          </Link>
           {series.stage ? ` · ${series.stage}` : ""}
           {series.round_label ? ` · ${series.round_label}` : ""}
         </p>
@@ -50,10 +57,13 @@ export default async function MatchPage({
           <p
             className={`text-right text-lg font-extrabold ${decided && series.winner_team_id !== series.team_a_id ? "opacity-60" : ""}`}
           >
-            <span className="inline-flex items-center gap-2">
+            <Link
+              href={teamHref({ id: series.team_a_id, slug: series.team_a_slug })}
+              className="inline-flex items-center gap-2 hover:text-accent"
+            >
               {series.team_a}
               <TeamLogo src={series.team_a_logo} name={series.team_a} size={44} />
-            </span>
+            </Link>
           </p>
           <p className="text-center text-2xl font-extrabold tabular-nums">
             {decided || series.score_a + series.score_b > 0 ? `${series.score_a} : ${series.score_b}` : "vs"}
@@ -61,10 +71,13 @@ export default async function MatchPage({
           <p
             className={`text-lg font-extrabold ${decided && series.winner_team_id !== series.team_b_id ? "opacity-60" : ""}`}
           >
-            <span className="inline-flex items-center gap-2">
+            <Link
+              href={teamHref({ id: series.team_b_id, slug: series.team_b_slug })}
+              className="inline-flex items-center gap-2 hover:text-accent"
+            >
               <TeamLogo src={series.team_b_logo} name={series.team_b} size={44} />
               {series.team_b}
-            </span>
+            </Link>
           </p>
         </div>
         <p className="mt-1 text-center text-xs font-bold uppercase text-muted">BO{series.best_of}</p>

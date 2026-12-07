@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { GameDetail, PlayerLine, TeamSide } from "@/lib/db/matches";
+import { playerHref } from "@/lib/links";
 import { compactNumber, formatDuration } from "@/lib/time";
 
 // Halaman match bergaya vlr.gg: tab besar "Semua Game" + tiap game, lalu tabel per tim
@@ -65,6 +67,7 @@ function Empty() {
 type BoardRow = {
   id: number;
   player: string;
+  href: string;
   team: string;
   heroes: { name: string; icon: string | null; provisional: boolean }[];
   build: {
@@ -101,6 +104,7 @@ function rowFromGame(p: PlayerLine, team: string): BoardRow {
   return {
     id: p.player_id,
     player: p.player,
+    href: playerHref({ id: p.player_id, slug: p.player_slug }),
     team,
     heroes: [{ name: p.hero, icon: p.hero_icon, provisional: p.hero_provisional }],
     build: {
@@ -317,7 +321,9 @@ function Board({ teams, aggregateView }: { teams: BoardTeam[]; aggregateView: bo
                 return (
                   <tr key={r.id}>
                     <td className="py-0.5 pr-2">
-                      <span className="block font-bold leading-tight">{r.player}</span>
+                      <Link href={r.href} className="block font-bold leading-tight hover:text-accent">
+                        {r.player}
+                      </Link>
                       <span className="text-[11px] text-muted">
                         {r.team}
                         {r.mvp > 0 && (

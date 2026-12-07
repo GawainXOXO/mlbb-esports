@@ -12,8 +12,8 @@ const NAV: { label: string; href?: string }[] = [
   { label: "Match", href: "/matches" },
   { label: "Hasil", href: "/matches/results" },
   { label: "Liga", href: "/events" },
-  { label: "Tim" },
-  { label: "Pemain" },
+  { label: "Tim", href: "/teams" },
+  { label: "Pemain", href: "/players" },
 ];
 
 /** Pojok kanan navbar: "Masuk" untuk pengunjung, "Admin" bila sudah login. */
@@ -34,11 +34,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="id">
       <body className="min-h-screen font-sans text-[13px] antialiased">
         <header className="bg-head text-head-ink">
-          <div className="mx-auto flex h-12 max-w-6xl items-center gap-6 px-4">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2 sm:h-12 sm:flex-nowrap sm:py-0">
             <Link href="/" className="text-base font-extrabold tracking-tight text-white">
               <span className="text-accent">MLBB</span>.esports
             </Link>
-            <nav aria-label="Menu utama" className="flex gap-4 font-semibold uppercase sm:gap-5">
+            <nav
+              aria-label="Menu utama"
+              className="order-last flex w-full gap-4 overflow-x-auto whitespace-nowrap font-semibold uppercase sm:order-none sm:w-auto sm:gap-5"
+            >
               {NAV.map((item) =>
                 item.href ? (
                   <Link key={item.label} href={item.href} className="hover:text-white">
@@ -60,7 +63,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </header>
         <main className="mx-auto max-w-6xl px-4 py-4">{children}</main>
         <footer className="mx-auto max-w-6xl px-4 pb-8 pt-4 text-xs text-muted">
-          Tidak berafiliasi dengan Moonton. Mobile Legends: Bang Bang adalah merek dagang Moonton.
+          Tidak berafiliasi dengan Moonton. Mobile Legends: Bang Bang adalah merek dagang Moonton. Data dari
+          Rone Arena dan input admin.{" "}
+          <Link href="/tentang" className="underline hover:text-ink">
+            Tentang data
+          </Link>
         </footer>
       </body>
     </html>

@@ -10,7 +10,7 @@ export type StandingSeries = {
   winner: number | null;
 };
 
-export type StandingTeam = { id: number; name: string; logo: string | null };
+export type StandingTeam = { id: number; name: string; logo: string | null; slug?: string };
 
 export type StandingRow = {
   team: StandingTeam;

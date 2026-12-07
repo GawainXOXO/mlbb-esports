@@ -21,6 +21,10 @@ export type SeriesRow = {
   stage: string | null;
   team_a: string;
   team_b: string;
+  tournament_id: number;
+  tournament_slug: string;
+  team_a_slug: string;
+  team_b_slug: string;
   team_a_logo: string | null;
   team_b_logo: string | null;
   team_a_id: number;
@@ -32,6 +36,7 @@ export type SeriesRow = {
 const SERIES_SELECT = `
   SELECT s.id, s.slug, s.start_at, s.status, s.best_of, s.score_a, s.score_b, s.round_label,
          t.name AS tournament, st.name AS stage, ta.name AS team_a, tb.name AS team_b,
+         ta.slug AS team_a_slug, tb.slug AS team_b_slug, t.id AS tournament_id, t.slug AS tournament_slug,
          ${iconUrl("'team'", "ta.slug", "la")} AS team_a_logo, ${iconUrl("'team'", "tb.slug", "lb")} AS team_b_logo,
          s.team_a_id, s.team_b_id, s.winner_team_id,
          (SELECT count(*)::int FROM game g WHERE g.series_id = s.id AND g.status = 'finished') AS games
@@ -61,6 +66,16 @@ export async function listResults(
     [perPage + 1, (page - 1) * perPage],
   );
   return { rows: rows.slice(0, perPage), hasMore: rows.length > perPage };
+}
+
+/** Seri selesai sebuah tim, terbaru dulu. */
+export async function listTeamResults(teamId: number, limit = 10): Promise<SeriesRow[]> {
+  const { rows } = await getPool().query<SeriesRow>(
+    `${SERIES_SELECT} WHERE (s.team_a_id = $1 OR s.team_b_id = $1) AND s.status = 'finished'
+     ORDER BY s.start_at DESC NULLS LAST LIMIT $2`,
+    [teamId, limit],
+  );
+  return rows;
 }
 
 export async function getSeries(id: string): Promise<SeriesRow | null> {

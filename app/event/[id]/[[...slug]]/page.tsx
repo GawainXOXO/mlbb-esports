@@ -5,7 +5,16 @@ import { Bracket, type BracketCard } from "@/components/event/Bracket";
 import { TeamCard } from "@/components/event/TeamCard";
 import { WeeklyStandings } from "@/components/event/WeeklyStandings";
 import { TeamLogo } from "@/components/TeamLogo";
-import { type EventSeries, eventSeries, eventStarters, getEvent, type StarterPlayer } from "@/lib/db/event";
+import {
+  type EventPatch,
+  type EventSeries,
+  eventPatches,
+  eventSeries,
+  eventStarters,
+  getEvent,
+  type StarterPlayer,
+} from "@/lib/db/event";
+import { matchHref, teamHref } from "@/lib/links";
 import { layoutBracket } from "@/lib/rules/bracket";
 import { playedWeeks, type StandingSeries, type StandingTeam } from "@/lib/rules/standings";
 import { wibDateLabel, wibTime } from "@/lib/time";
@@ -67,11 +76,84 @@ function TeamsGrid({
         {teams.map((t) => (
           <TeamCard
             key={t.id}
+            href={teamHref({ id: t.id, slug: t.slug ?? "" })}
             name={t.name}
             logo={t.logo}
             footer={`${stageLabel} (${record(series, t.id)})`}
             starters={starters.filter((s) => s.team_id === t.id)}
           />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Patch yang dipakai di tahap ini, per rentang week (FR-09). */
+function PatchLine({ items }: { items: EventPatch[] }) {
+  return (
+    <p className="flex flex-wrap items-center gap-2 text-[12px]">
+      <span className="font-bold uppercase text-muted">Patch</span>
+      {items.length === 0 ? (
+        <span className="text-muted">belum diisi admin</span>
+      ) : (
+        items.map((p) => (
+          <span key={`${p.week_from}-${p.patch}`} className="rounded bg-stat px-2 py-0.5">
+            {p.week_from == null
+              ? ""
+              : `Week ${p.week_from}${p.week_to !== p.week_from ? `–${p.week_to}` : ""}: `}
+            <b>{p.patch}</b>
+          </span>
+        ))
+      )}
+    </p>
+  );
+}
+
+/** Semua seri musim reguler, dilipat per week. */
+function WeeklyMatches({ series }: { series: EventSeries[] }) {
+  const weeks = new Map<number, EventSeries[]>();
+  for (const s of series) {
+    const w = s.week as number;
+    if (!weeks.has(w)) weeks.set(w, []);
+    weeks.get(w)?.push(s);
+  }
+  return (
+    <section>
+      <h2 className="mb-2 text-xs font-bold uppercase tracking-wide text-accent">Semua match</h2>
+      <div className="overflow-hidden rounded bg-card shadow-sm">
+        {[...weeks].map(([week, list]) => (
+          <details key={week} className="border-b border-line last:border-b-0">
+            <summary className="cursor-pointer px-3 py-2 text-[12px] font-bold hover:bg-card-alt">
+              Week {week} <span className="font-normal text-muted">({list.length} match)</span>
+            </summary>
+            <ul className="pb-1">
+              {list.map((s) => (
+                <li key={s.id}>
+                  <Link
+                    href={matchHref(s)}
+                    className="flex items-center gap-2 px-3 py-1.5 text-[12px] hover:bg-card-alt"
+                  >
+                    <span className="w-24 text-muted">{s.start_at ? shortDate(s.start_at) : "?"}</span>
+                    <span
+                      className={`flex flex-1 items-center justify-end gap-1.5 ${s.winner === s.team_a ? "font-bold" : ""}`}
+                    >
+                      {s.a_name}
+                      <TeamLogo src={s.a_logo} name={s.a_name} size={18} />
+                    </span>
+                    <span className="w-12 text-center tabular-nums">
+                      {s.status === "finished" ? `${s.score_a} : ${s.score_b}` : "vs"}
+                    </span>
+                    <span
+                      className={`flex flex-1 items-center gap-1.5 ${s.winner === s.team_b ? "font-bold" : ""}`}
+                    >
+                      <TeamLogo src={s.b_logo} name={s.b_name} size={18} />
+                      {s.b_name}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </details>
         ))}
       </div>
     </section>
@@ -87,7 +169,12 @@ export default async function EventPage({
 }) {
   const event = await getEvent((await params).id);
   if (!event) notFound();
-  const [all, starters] = await Promise.all([eventSeries(event.id), eventStarters(event.id)]);
+  const [all, starters, patches] = await Promise.all([
+    eventSeries(event.id),
+    eventStarters(event.id),
+    eventPatches(event.id),
+  ]);
+  const patchesFor = (stage: string) => patches.filter((p) => p.stage === stage);
   const playoffs = all.filter((s) => s.stage === "Playoffs");
   const regular = all.filter((s) => s.stage !== "Playoffs" && s.week != null);
   const requested = (await searchParams).tab;
@@ -100,8 +187,8 @@ export default async function EventPage({
 
   const teamMap = new Map<number, StandingTeam>();
   for (const s of all) {
-    teamMap.set(s.team_a, { id: s.team_a, name: s.a_name, logo: s.a_logo });
-    teamMap.set(s.team_b, { id: s.team_b, name: s.b_name, logo: s.b_logo });
+    teamMap.set(s.team_a, { id: s.team_a, name: s.a_name, logo: s.a_logo, slug: s.a_slug });
+    teamMap.set(s.team_b, { id: s.team_b, name: s.b_name, logo: s.b_logo, slug: s.b_slug });
   }
   const byName = (a: StandingTeam, b: StandingTeam) => a.name.localeCompare(b.name);
   const regularTeams = [...new Set(regular.flatMap((s) => [s.team_a, s.team_b]))]
@@ -207,6 +294,7 @@ export default async function EventPage({
         <div className="min-w-0 space-y-6">
           {tab === "playoffs" ? (
             <>
+              <PatchLine items={patchesFor("Playoffs")} />
               <section>
                 <h2 className="mb-2 text-xs font-bold uppercase tracking-wide text-accent">Bracket</h2>
                 {cards.length ? (
@@ -244,6 +332,8 @@ export default async function EventPage({
                   />
                 </div>
               </section>
+              <PatchLine items={patchesFor("Regular Season")} />
+              <WeeklyMatches series={regular} />
               <TeamsGrid
                 title="Tim peserta"
                 teams={regularTeams}

@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
+import { teamHref } from "@/lib/links";
 import { type StandingSeries, type StandingTeam, standingsUpTo } from "@/lib/rules/standings";
 
 type Props = {
@@ -79,7 +81,16 @@ export function WeeklyStandings({ teams, series, weeks, qualifiers }: Props) {
                     ) : (
                       <span className="w-[26px]" />
                     )}
-                    {r.team.name}
+                    {r.team.slug ? (
+                      <Link
+                        href={teamHref({ id: r.team.id, slug: r.team.slug })}
+                        className="hover:text-accent"
+                      >
+                        {r.team.name}
+                      </Link>
+                    ) : (
+                      r.team.name
+                    )}
                   </span>
                 </td>
                 <td className="text-center tabular-nums text-muted">{r.played}</td>

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { TeamLogo } from "@/components/TeamLogo";
 
@@ -7,11 +8,13 @@ type Starter = { player: string; games: number; hero: string | null; hero_icon: 
 
 /** Kartu tim peserta. Mouse di atas kartu menampilkan starting 5. */
 export function TeamCard({
+  href,
   name,
   logo,
   footer,
   starters,
 }: {
+  href: string;
   name: string;
   logo: string | null;
   footer: string;
@@ -25,10 +28,12 @@ export function TeamCard({
       onMouseLeave={() => setOpen(false)}
       className="relative rounded bg-card text-center shadow-sm"
     >
-      <p className="rounded-t bg-card-alt py-2 text-[13px] font-bold">{name}</p>
-      <div className="flex h-32 items-center justify-center p-3">
-        <TeamLogo src={logo} name={name} size={96} />
-      </div>
+      <Link href={href} className="block hover:text-accent">
+        <p className="rounded-t bg-card-alt py-2 text-[13px] font-bold">{name}</p>
+        <div className="flex h-32 items-center justify-center p-3">
+          <TeamLogo src={logo} name={name} size={96} />
+        </div>
+      </Link>
       <p className="border-t border-line py-2 text-[12px] text-accent">{footer}</p>
       {open && (
         <div

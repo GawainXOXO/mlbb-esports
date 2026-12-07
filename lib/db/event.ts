@@ -77,6 +77,20 @@ export async function eventStarters(tournamentId: number): Promise<StarterPlayer
   return rows;
 }
 
+export type EventPatch = { stage: string; week_from: number | null; week_to: number | null; patch: string };
+
+/** Patch per tahap dan rentang week (diatur admin di "Patch per week"). */
+export async function eventPatches(tournamentId: number): Promise<EventPatch[]> {
+  const { rows } = await getPool().query<EventPatch>(
+    `SELECT st.name AS stage, pp.week_from, pp.week_to,
+            CASE WHEN p.server = 'original' THEN p.version ELSE p.version || ' (' || p.server || ')' END AS patch
+     FROM patch_period pp JOIN tournament_stage st ON st.id = pp.stage_id JOIN patch p ON p.id = pp.patch_id
+     WHERE pp.tournament_id = $1 ORDER BY st.stage_order, pp.week_from NULLS LAST`,
+    [tournamentId],
+  );
+  return rows;
+}
+
 export type EventSeries = {
   id: string;
   slug: string;
@@ -89,6 +103,8 @@ export type EventSeries = {
   team_a: number;
   team_b: number;
   a_name: string;
+  a_slug: string;
+  b_slug: string;
   b_name: string;
   a_logo: string | null;
   b_logo: string | null;
@@ -103,6 +119,7 @@ export async function eventSeries(tournamentId: number): Promise<EventSeries[]> 
   const { rows } = await getPool().query<EventSeries>(
     `SELECT s.id::text, s.slug, st.name AS stage, s.week, s.round_label AS round, s.start_at, s.status, s.best_of,
             s.team_a_id AS team_a, s.team_b_id AS team_b, ta.name AS a_name, tb.name AS b_name,
+            ta.slug AS a_slug, tb.slug AS b_slug,
             ${teamLogo("la")} AS a_logo, ${teamLogo("lb")} AS b_logo,
             s.score_a, s.score_b, s.winner_team_id AS winner,
             COALESCE((SELECT json_agg(json_build_object('no', g.game_no, 'winner', tw.name, 'duration', g.duration_sec)
