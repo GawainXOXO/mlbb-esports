@@ -254,8 +254,18 @@ function Board({ teams, aggregateView }: { teams: BoardTeam[]; aggregateView: bo
         return (
           <table
             key={team.id}
-            className="w-full min-w-[680px] border-separate border-spacing-y-1 text-[12px]"
+            className="w-full min-w-[960px] table-fixed border-separate border-spacing-y-1 text-[12px]"
           >
+            {/* Lebar kolom tetap, supaya kolom kedua tim sejajar persis. */}
+            <colgroup>
+              <col className="w-[140px]" />
+              <col className={aggregateView ? "w-[230px]" : "w-[300px]"} />
+              <col className="w-[120px]" />
+              <col className="w-[64px]" />
+              {COLS.map((c) => (
+                <col key={c.key} className="w-[76px]" />
+              ))}
+            </colgroup>
             <caption className="pb-1 text-left text-[13px] font-bold">
               <span
                 className={`mr-2 inline-block h-3 w-1 align-middle ${
@@ -284,7 +294,7 @@ function Board({ teams, aggregateView }: { teams: BoardTeam[]; aggregateView: bo
             </caption>
             <thead>
               <tr className="text-[11px] text-muted">
-                <th className="w-40 pb-2 text-left font-semibold">Pemain</th>
+                <th className="pb-2 text-left font-semibold">Pemain</th>
                 <th className="pb-2 text-left font-semibold">{aggregateView ? "Hero" : "Hero & build"}</th>
                 <th className="px-1 pb-2 text-center font-semibold" title="Kill / Death / Assist">
                   <button

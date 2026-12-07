@@ -1,0 +1,87 @@
+import "server-only";
+import { LEAGUES, type League } from "../sources/rone/client";
+import { getPool } from "./index";
+
+const teamLogo = (alias: string) =>
+  `CASE WHEN ${alias}.sha256 IS NOT NULL THEN '/img/team/' || ${alias}.ref_id || '?v=' || left(${alias}.sha256, 10) END`;
+
+export type EventSummary = {
+  id: number;
+  slug: string;
+  name: string;
+  league: string;
+  start: Date | null;
+  end: Date | null;
+  series: number;
+  finished: number;
+};
+
+const EVENT_SELECT = `
+  SELECT t.id, t.slug, t.name, t.league_code,
+         min(s.start_at) AS start, max(s.start_at) AS "end",
+         count(s.id)::int AS series, count(s.id) FILTER (WHERE s.status = 'finished')::int AS finished
+  FROM tournament t LEFT JOIN series s ON s.tournament_id = t.id`;
+
+function toSummary(r: EventSummary & { league_code: string | null }): EventSummary {
+  return { ...r, league: r.league_code ? (LEAGUES[r.league_code as League] ?? r.league_code) : "Liga" };
+}
+
+export async function listEvents(): Promise<EventSummary[]> {
+  const { rows } = await getPool().query<EventSummary & { league_code: string | null }>(
+    `${EVENT_SELECT} GROUP BY t.id ORDER BY max(s.start_at) DESC NULLS LAST, t.id DESC`,
+  );
+  return rows.map(toSummary);
+}
+
+export async function getEvent(id: string): Promise<EventSummary | null> {
+  if (!/^\d{1,9}$/.test(id)) return null;
+  const { rows } = await getPool().query<EventSummary & { league_code: string | null }>(
+    `${EVENT_SELECT} WHERE t.id = $1 GROUP BY t.id`,
+    [id],
+  );
+  return rows[0] ? toSummary(rows[0]) : null;
+}
+
+export type EventSeries = {
+  id: string;
+  slug: string;
+  stage: string | null;
+  week: number | null;
+  round: string | null;
+  start_at: Date | null;
+  status: string;
+  best_of: number;
+  team_a: number;
+  team_b: number;
+  a_name: string;
+  b_name: string;
+  a_logo: string | null;
+  b_logo: string | null;
+  score_a: number;
+  score_b: number;
+  winner: number | null;
+  games: { no: number; winner: string | null; duration: number | null }[];
+};
+
+/** Semua seri satu turnamen, dengan ringkasan game untuk pratinjau bracket. */
+export async function eventSeries(tournamentId: number): Promise<EventSeries[]> {
+  const { rows } = await getPool().query<EventSeries>(
+    `SELECT s.id::text, s.slug, st.name AS stage, s.week, s.round_label AS round, s.start_at, s.status, s.best_of,
+            s.team_a_id AS team_a, s.team_b_id AS team_b, ta.name AS a_name, tb.name AS b_name,
+            ${teamLogo("la")} AS a_logo, ${teamLogo("lb")} AS b_logo,
+            s.score_a, s.score_b, s.winner_team_id AS winner,
+            COALESCE((SELECT json_agg(json_build_object('no', g.game_no, 'winner', tw.name, 'duration', g.duration_sec)
+                                ORDER BY g.game_no)
+                      FROM game g LEFT JOIN team tw ON tw.id = g.winner_team_id
+                      WHERE g.series_id = s.id AND g.status = 'finished'), '[]') AS games
+     FROM series s
+     LEFT JOIN tournament_stage st ON st.id = s.stage_id
+     JOIN team ta ON ta.id = s.team_a_id JOIN team tb ON tb.id = s.team_b_id
+     LEFT JOIN asset la ON la.kind = 'team' AND la.ref_id = ta.slug
+     LEFT JOIN asset lb ON lb.kind = 'team' AND lb.ref_id = tb.slug
+     WHERE s.tournament_id = $1
+     ORDER BY s.start_at NULLS LAST, s.id`,
+    [tournamentId],
+  );
+  return rows;
+}

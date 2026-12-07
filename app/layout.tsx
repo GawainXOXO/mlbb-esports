@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 const NAV: { label: string; href?: string }[] = [
   { label: "Match", href: "/matches" },
   { label: "Hasil", href: "/matches/results" },
-  { label: "Event" },
+  { label: "Liga", href: "/events" },
   { label: "Tim" },
   { label: "Pemain" },
 ];
