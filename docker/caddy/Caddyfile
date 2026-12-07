@@ -1,0 +1,22 @@
+# Proxy lokal di port 3000 (hanya dev). Kontainer "web" dicari lewat DNS Docker setiap 2 detik,
+# sehingga kontainer baru ikut terlayani dan yang lama dilepas saat dihentikan.
+# Permintaan ke kontainer yang belum siap dicoba ulang ke kontainer lain (lb_try_duration).
+{
+	admin off
+	auto_https off
+}
+
+:3000 {
+	reverse_proxy {
+		dynamic a {
+			name web
+			port 3000
+			refresh 2s
+		}
+		lb_policy first
+		lb_try_duration 30s
+		lb_try_interval 250ms
+		fail_duration 15s
+		unhealthy_status 502 503 504
+	}
+}

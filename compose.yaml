@@ -51,7 +51,15 @@ services:
     # Repo di drive C: (bukan WSL): Turbopack tidak melihat perubahan berkas lewat bind mount,
     # jadi dev memakai webpack dengan polling supaya halaman ikut berubah saat kode disunting.
     command: ["pnpm", "dev", "--hostname", "0.0.0.0", "--webpack"]
-    ports: ["${WEB_HOST_PORT:-3000}:3000"]
+    # Tidak membuka port sendiri: pengunjung masuk lewat proxy di port 3000, supaya kontainer web
+    # bisa diganti tanpa situs mati (scripts/swap-web.ps1).
+    expose: ["3000"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
     volumes:
       - .:/app
       - /app/node_modules
@@ -59,6 +67,15 @@ services:
     depends_on:
       db: { condition: service_healthy }
       migrate: { condition: service_completed_successfully }
+
+  # Pintu masuk di localhost:3000. Meneruskan ke kontainer web mana pun yang sedang sehat, jadi saat
+  # web diganti, kontainer lama tetap melayani sampai yang baru siap.
+  proxy:
+    image: caddy:2.10-alpine
+    ports: ["${WEB_HOST_PORT:-3000}:3000"]
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on: [web]
 
   # Uji LOKAL: memakai database mlbb_test di kontainer db, tidak pernah mlbb atau produksi.
   # docker compose run --rm test
