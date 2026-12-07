@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { SeriesRow } from "@/lib/db/matches";
 import { wibDateKey, wibDateLabel, wibTime } from "@/lib/time";
+import { TeamLogo } from "./TeamLogo";
 
 function statusOf(s: SeriesRow, now: Date): { label: string; tone: string } {
   if (s.status === "finished") return { label: "Selesai", tone: "text-muted" };
@@ -48,13 +49,19 @@ export function SeriesList({ series, empty }: { series: SeriesRow[]; empty: stri
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex justify-between gap-2 font-semibold">
-                        <span className={s.winner_team_id === s.team_a_id ? "" : played ? "opacity-60" : ""}>
+                        <span
+                          className={`flex items-center gap-1.5 ${s.winner_team_id === s.team_a_id ? "" : played ? "opacity-60" : ""}`}
+                        >
+                          <TeamLogo src={s.team_a_logo} name={s.team_a} />
                           {s.team_a}
                         </span>
                         {played && <span className="tabular-nums">{s.score_a}</span>}
                       </span>
                       <span className="flex justify-between gap-2 font-semibold">
-                        <span className={s.winner_team_id === s.team_b_id ? "" : played ? "opacity-60" : ""}>
+                        <span
+                          className={`flex items-center gap-1.5 ${s.winner_team_id === s.team_b_id ? "" : played ? "opacity-60" : ""}`}
+                        >
+                          <TeamLogo src={s.team_b_logo} name={s.team_b} />
                           {s.team_b}
                         </span>
                         {played && <span className="tabular-nums">{s.score_b}</span>}

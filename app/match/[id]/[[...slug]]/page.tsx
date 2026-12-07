@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { GameTabs } from "@/components/match/GameTabs";
+import { TeamLogo } from "@/components/TeamLogo";
 import { getGames, getSeries } from "@/lib/db/matches";
 import { wibDateLabel, wibTime } from "@/lib/time";
 
@@ -49,7 +50,10 @@ export default async function MatchPage({
           <p
             className={`text-right text-lg font-extrabold ${decided && series.winner_team_id !== series.team_a_id ? "opacity-60" : ""}`}
           >
-            {series.team_a}
+            <span className="inline-flex items-center gap-2">
+              {series.team_a}
+              <TeamLogo src={series.team_a_logo} name={series.team_a} size={44} />
+            </span>
           </p>
           <p className="text-center text-2xl font-extrabold tabular-nums">
             {decided || series.score_a + series.score_b > 0 ? `${series.score_a} : ${series.score_b}` : "vs"}
@@ -57,7 +61,10 @@ export default async function MatchPage({
           <p
             className={`text-lg font-extrabold ${decided && series.winner_team_id !== series.team_b_id ? "opacity-60" : ""}`}
           >
-            {series.team_b}
+            <span className="inline-flex items-center gap-2">
+              <TeamLogo src={series.team_b_logo} name={series.team_b} size={44} />
+              {series.team_b}
+            </span>
           </p>
         </div>
         <p className="mt-1 text-center text-xs font-bold uppercase text-muted">BO{series.best_of}</p>

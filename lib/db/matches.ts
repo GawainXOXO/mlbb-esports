@@ -21,6 +21,8 @@ export type SeriesRow = {
   stage: string | null;
   team_a: string;
   team_b: string;
+  team_a_logo: string | null;
+  team_b_logo: string | null;
   team_a_id: number;
   team_b_id: number;
   winner_team_id: number | null;
@@ -30,13 +32,16 @@ export type SeriesRow = {
 const SERIES_SELECT = `
   SELECT s.id, s.slug, s.start_at, s.status, s.best_of, s.score_a, s.score_b, s.round_label,
          t.name AS tournament, st.name AS stage, ta.name AS team_a, tb.name AS team_b,
+         ${iconUrl("'team'", "ta.slug", "la")} AS team_a_logo, ${iconUrl("'team'", "tb.slug", "lb")} AS team_b_logo,
          s.team_a_id, s.team_b_id, s.winner_team_id,
          (SELECT count(*)::int FROM game g WHERE g.series_id = s.id AND g.status = 'finished') AS games
   FROM series s
   JOIN tournament t ON t.id = s.tournament_id
   LEFT JOIN tournament_stage st ON st.id = s.stage_id
   JOIN team ta ON ta.id = s.team_a_id
-  JOIN team tb ON tb.id = s.team_b_id`;
+  JOIN team tb ON tb.id = s.team_b_id
+  LEFT JOIN asset la ON la.kind = 'team' AND la.ref_id = ta.slug
+  LEFT JOIN asset lb ON lb.kind = 'team' AND lb.ref_id = tb.slug`;
 
 export async function listUpcoming(limit = 100): Promise<SeriesRow[]> {
   const { rows } = await getPool().query<SeriesRow>(
