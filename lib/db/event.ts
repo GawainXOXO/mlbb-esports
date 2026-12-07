@@ -42,6 +42,41 @@ export async function getEvent(id: string): Promise<EventSummary | null> {
   return rows[0] ? toSummary(rows[0]) : null;
 }
 
+export type StarterPlayer = {
+  team_id: number;
+  player: string;
+  games: number;
+  hero: string | null;
+  hero_icon: string | null;
+};
+
+/**
+ * Starting 5 per tim di satu turnamen: lima pemain dengan game terbanyak, beserta hero yang paling
+ * sering dia pakai. Rone tidak memberi data roster resmi, jadi ini diturunkan dari data game.
+ */
+export async function eventStarters(tournamentId: number): Promise<StarterPlayer[]> {
+  const { rows } = await getPool().query<StarterPlayer>(
+    `WITH played AS (
+       SELECT gps.team_id, gps.player_id, gps.hero_id
+       FROM game_player_stat gps JOIN game g ON g.id = gps.game_id JOIN series s ON s.id = g.series_id
+       WHERE s.tournament_id = $1 AND g.status = 'finished'),
+     per_player AS (
+       SELECT team_id, player_id, count(*)::int AS games,
+              mode() WITHIN GROUP (ORDER BY hero_id) AS top_hero,
+              row_number() OVER (PARTITION BY team_id ORDER BY count(*) DESC, player_id) AS rn
+       FROM played GROUP BY team_id, player_id)
+     SELECT pp.team_id, p.nickname AS player, pp.games, h.name AS hero,
+            CASE WHEN a.sha256 IS NOT NULL THEN '/img/hero/' || h.id || '?v=' || left(a.sha256, 10) END AS hero_icon
+     FROM per_player pp JOIN player p ON p.id = pp.player_id
+     LEFT JOIN hero h ON h.id = pp.top_hero
+     LEFT JOIN asset a ON a.kind = 'hero' AND a.ref_id = h.id::text
+     WHERE pp.rn <= 5
+     ORDER BY pp.team_id, pp.games DESC, p.nickname`,
+    [tournamentId],
+  );
+  return rows;
+}
+
 export type EventSeries = {
   id: string;
   slug: string;

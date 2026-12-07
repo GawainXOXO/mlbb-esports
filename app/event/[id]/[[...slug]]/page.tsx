@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Bracket, type BracketCard } from "@/components/event/Bracket";
+import { TeamCard } from "@/components/event/TeamCard";
 import { WeeklyStandings } from "@/components/event/WeeklyStandings";
 import { TeamLogo } from "@/components/TeamLogo";
-import { type EventSeries, eventSeries, getEvent } from "@/lib/db/event";
+import { type EventSeries, eventSeries, eventStarters, getEvent, type StarterPlayer } from "@/lib/db/event";
 import { layoutBracket } from "@/lib/rules/bracket";
 import { playedWeeks, type StandingSeries, type StandingTeam } from "@/lib/rules/standings";
 import { wibDateLabel, wibTime } from "@/lib/time";
@@ -51,26 +52,26 @@ function TeamsGrid({
   teams,
   series,
   stageLabel,
+  starters,
 }: {
   title: string;
   teams: StandingTeam[];
   series: EventSeries[];
   stageLabel: string;
+  starters: StarterPlayer[];
 }) {
   return (
     <section>
       <h2 className="mb-2 text-xs font-bold uppercase tracking-wide text-accent">{title}</h2>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
         {teams.map((t) => (
-          <div key={t.id} className="overflow-hidden rounded bg-card text-center shadow-sm">
-            <p className="bg-card-alt py-2 text-[13px] font-bold">{t.name}</p>
-            <div className="flex h-32 items-center justify-center p-3">
-              <TeamLogo src={t.logo} name={t.name} size={96} />
-            </div>
-            <p className="border-t border-line py-2 text-[12px] text-accent">
-              {stageLabel} ({record(series, t.id)})
-            </p>
-          </div>
+          <TeamCard
+            key={t.id}
+            name={t.name}
+            logo={t.logo}
+            footer={`${stageLabel} (${record(series, t.id)})`}
+            starters={starters.filter((s) => s.team_id === t.id)}
+          />
         ))}
       </div>
     </section>
@@ -86,7 +87,7 @@ export default async function EventPage({
 }) {
   const event = await getEvent((await params).id);
   if (!event) notFound();
-  const all = await eventSeries(event.id);
+  const [all, starters] = await Promise.all([eventSeries(event.id), eventStarters(event.id)]);
   const playoffs = all.filter((s) => s.stage === "Playoffs");
   const regular = all.filter((s) => s.stage !== "Playoffs" && s.week != null);
   const requested = (await searchParams).tab;
@@ -225,6 +226,7 @@ export default async function EventPage({
                 teams={playoffTeams}
                 series={playoffs}
                 stageLabel="Playoffs"
+                starters={starters}
               />
             </>
           ) : (
@@ -247,6 +249,7 @@ export default async function EventPage({
                 teams={regularTeams}
                 series={regular}
                 stageLabel="Musim reguler"
+                starters={starters}
               />
             </>
           )}
