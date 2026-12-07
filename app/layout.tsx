@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { getAdmin } from "@/lib/admin";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -14,6 +15,19 @@ const NAV: { label: string; href?: string }[] = [
   { label: "Tim" },
   { label: "Pemain" },
 ];
+
+/** Pojok kanan navbar: "Masuk" untuk pengunjung, "Admin" bila sudah login. */
+async function AccountLink() {
+  const admin = await getAdmin();
+  return (
+    <Link
+      href={admin ? "/admin" : "/admin/login"}
+      className="ml-auto rounded border border-white/20 px-3 py-1 text-[12px] font-semibold uppercase hover:bg-white/10 hover:text-white"
+    >
+      {admin ? "Admin" : "Masuk"}
+    </Link>
+  );
+}
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -41,6 +55,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 ),
               )}
             </nav>
+            <AccountLink />
           </div>
         </header>
         <main className="mx-auto max-w-6xl px-4 py-4">{children}</main>
