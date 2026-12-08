@@ -18,15 +18,15 @@ Buka <http://localhost:3000>. Hentikan dengan `Ctrl+C`, atau `docker compose dow
 
 Opsional: `cp .env.example .env` bila ingin mengubah nilai lokal. Tanpa `.env` pun proyek berjalan.
 
-| Perintah                                      | Isi                                       |
-| --------------------------------------------- | ----------------------------------------- |
-| `docker compose up -d`                        | Jalan di latar belakang                   |
-| `docker compose logs -f web`                  | Lihat log web                             |
-| `docker compose run --rm test`                | Uji lokal (lihat di bawah)                |
-| `docker compose run --rm test pnpm lint`      | Lint dan format (Biome)                   |
-| `docker compose run --rm test pnpm typecheck` | Pemeriksaan tipe                          |
-| `docker compose run --rm test pnpm db:pull`   | Perbarui `db/schema.ts` dari database     |
-| `docker compose down -v`                      | Buang semua, termasuk data database lokal |
+| Perintah                                         | Isi                                       |
+| ------------------------------------------------ | ----------------------------------------- |
+| `docker compose up -d`                           | Jalan di latar belakang                   |
+| `docker compose logs -f web`                     | Lihat log web                             |
+| `docker compose run --rm test`                   | Uji lokal (lihat di bawah)                |
+| `docker compose run --rm test bun run lint`      | Lint dan format (Biome)                   |
+| `docker compose run --rm test bun run typecheck` | Pemeriksaan tipe                          |
+| `docker compose run --rm test bun run db:pull`   | Perbarui `db/schema.ts` dari database     |
+| `docker compose down -v`                         | Buang semua, termasuk data database lokal |
 
 Setelah `package.json` berubah: `docker compose build` lalu `docker compose up -d -V`.
 
@@ -47,9 +47,9 @@ robots.txt Rone melarang akses otomatis ke `/api/`, jadi pemakaian rutin perlu i
 
 Cadangan tanpa tombol: simpan respons dari browser sebagai `.json`, lalu unggah di halaman admin atau
 taruh di folder `data/rone/` (diabaikan git) dan jalankan
-`docker compose run --rm test pnpm ingest import data/rone --create-unknown-players`.
+`docker compose run --rm test bun run ingest import data/rone --create-unknown-players`.
 
-Setiap respons mentah disimpan di `ingest_log` dan bisa diolah ulang dengan `pnpm ingest replay <id>`.
+Setiap respons mentah disimpan di `ingest_log` dan bisa diolah ulang dengan `bun run ingest replay <id>`.
 
 ## Admin
 
@@ -59,8 +59,8 @@ memutuskan semua login dan izin. Halaman Next.js hanya meneruskan permintaan.
 Penyiapan sekali di laptop:
 
 ```bash
-docker compose run --rm test pnpm admin:keys          # membuat kunci rahasia di .env (tidak ditampilkan)
-docker compose run --rm api pnpm admin:create <nama>  # membuat akun superadmin, password diketik tersembunyi
+docker compose run --rm test bun run admin:keys          # membuat kunci rahasia di .env (tidak ditampilkan)
+docker compose run --rm api bun run admin:create <nama>  # membuat akun superadmin, password diketik tersembunyi
 ```
 
 Lalu buka <http://localhost:3000/admin/login>. Superadmin wajib mengaktifkan 2FA (aplikasi authenticator)
@@ -80,11 +80,11 @@ saat login pertama.
 
 ## Uji lokal dan uji server terpisah
 
-|             | Uji lokal                                          | Uji server (CI)                                      |
-| ----------- | -------------------------------------------------- | ---------------------------------------------------- |
-| Perintah    | `docker compose run --rm test` (`pnpm test:local`) | `pnpm test:ci` di GitHub Actions                     |
-| Database    | `mlbb_test` di kontainer laptop                    | Postgres sementara milik CI, dibuang setelah selesai |
-| Konfigurasi | `compose.yaml`, `.env`                             | `.github/workflows/ci.yml`                           |
+|             | Uji lokal                                             | Uji server (CI)                                      |
+| ----------- | ----------------------------------------------------- | ---------------------------------------------------- |
+| Perintah    | `docker compose run --rm test` (`bun run test:local`) | `bun run test:ci` di GitHub Actions                  |
+| Database    | `mlbb_test` di kontainer laptop                       | Postgres sementara milik CI, dibuang setelah selesai |
+| Konfigurasi | `compose.yaml`, `.env`                                | `.github/workflows/ci.yml`                           |
 
 Pengaman di `tests/setup/test-db.ts` menolak menjalankan uji bila database bukan `*_test`, bila host bukan
 database uji lokal atau CI, bila sama dengan `DATABASE_URL`, atau bila mode CI dijalankan di luar CI.
@@ -108,8 +108,63 @@ Checklist risiko endpoint dan kunci:
 - [x] `/admin` wajib login (username + password, 2FA untuk superadmin), izin diperiksa backend API.
 - [ ] `POST /api/revalidate` dan endpoint job wajib rahasia di header, bukan di URL (M1).
 - [ ] Batas laju untuk endpoint publik yang menulis atau mahal (M1, sebelum rilis).
-- [ ] Hanya nilai yang memang publik memakai awalan `NEXT_PUBLIC_`. Kunci API dan URL berisi token tidak.
+- [x] Hanya nilai yang memang publik memakai awalan `NEXT_PUBLIC_`. Kunci API dan URL berisi token tidak.
 - [ ] Secret scanning dan push protection aktif di pengaturan repo GitHub.
+
+## Rilis ke Vercel dan Neon
+
+Situs online memakai dua project Vercel dari repo yang sama, dan satu database Neon (Postgres 16).
+
+| Project Vercel | Root Directory      | Isi                                                                         |
+| -------------- | ------------------- | --------------------------------------------------------------------------- |
+| web            | (kosong, akar repo) | Next.js, halaman publik dan admin                                           |
+| api            | `api`               | Backend API admin (Hono). Setiap panggilan wajib membawa `INTERNAL_API_KEY` |
+
+Bun hanya dipakai untuk memasang paket dan menjalankan skrip. Keduanya tetap berjalan di Node 24.
+
+Langkah pertama kali. Semua rahasia diketik sendiri di terminal atau di pengaturan Vercel, tidak pernah
+disimpan di repo. Contoh di bawah untuk PowerShell.
+
+1. **Neon:** buat project Postgres 16 di region Singapore. Ambil dua connection string: _pooled_
+   (untuk aplikasi) dan _direct_ (untuk migrasi dan salin data).
+2. **Skema:** jalankan migrasi ke Neon dengan URL direct.
+
+   ```powershell
+   $env:PROD_DATABASE_URL = Read-Host "URL direct Neon"
+   docker compose run --rm -e DATABASE_URL_DIRECT=$env:PROD_DATABASE_URL test bun run db:migrate
+   ```
+
+3. **Data:** salin isi database lokal ke Neon (sekali saja; skrip menolak bila Neon sudah berisi).
+
+   ```powershell
+   docker run --rm --network mlbb_default -e PROD_DATABASE_URL -e DATABASE_URL=postgres://mlbb:mlbb@db:5432/mlbb -v ./scripts:/s:ro postgres:16-alpine sh /s/copy-to-prod.sh
+   ```
+
+4. **Kunci produksi:** buat set kunci baru, terpisah dari yang lokal.
+
+   ```powershell
+   docker compose run --rm test bun run admin:keys --file .env.production.local
+   ```
+
+5. **Akun admin produksi:** `docker compose run --rm -e DATABASE_URL=$env:PROD_DATABASE_URL api bun run admin:create <nama>`.
+   2FA disiapkan saat login pertama di situs online.
+6. **Vercel:** daftar dengan akun GitHub, lalu _Add New Project_ dua kali dari repo ini.
+   - Project **api**, Root Directory `api`. Environment Variables: `DATABASE_URL` (URL pooled),
+     `INTERNAL_API_KEY`, `ADMIN_JWT_PRIVATE_KEY`, `ADMIN_JWT_PUBLIC_KEY`, `ADMIN_DATA_KEY`
+     (empat terakhir dari `.env.production.local`).
+   - Project **web**, Root Directory kosong. Environment Variables: `DATABASE_URL` (URL pooled),
+     `INTERNAL_API_KEY` (sama dengan project api), `API_URL` (alamat project api, misalnya
+     `https://nama-api.vercel.app`).
+   - Setelah nilainya dipindahkan, hapus `.env.production.local`.
+7. **Cadangan:** di GitHub, _Settings > Secrets and variables > Actions_, isi `BACKUP_DATABASE_URL`
+   (URL direct) dan `BACKUP_PASSPHRASE` (kata sandi acak panjang, simpan juga di pengelola sandi).
+   Jalankan workflow `backup` sekali dari tab Actions.
+
+Migrasi berikutnya dijalankan dengan langkah 2 sebelum push yang membutuhkannya. Untuk memulihkan cadangan:
+
+```sh
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in mlbb.dump.enc | pg_restore --no-owner -d <URL>
+```
 
 ## Struktur
 
@@ -119,19 +174,24 @@ db/migrations/  migrasi SQL, 0000_init.sql = skema v2
 db/schema.ts    tipe Drizzle, dihasilkan dari database
 lib/db/         koneksi dan migrasi
 api/            backend API admin (login, izin, semua perubahan data admin)
-scripts/        migrate, seed, ingest
+scripts/        migrate, seed, ingest, copy-to-prod
 tests/          unit, integration, e2e
 ```
 
 ## Status
 
-- M0 Fondasi: berjalan lokal lewat Docker, skema v2 termigrasi, CI disiapkan. Deploy ke internet menyusul.
+- M0 Fondasi: berjalan lokal lewat Docker, skema v2 termigrasi, CI disiapkan.
 - M1 Data masuk: sinkronisasi manual dari Rone Arena, halaman jadwal, hasil, dan detail match.
+- M2 Halaman match lengkap, patch per week, form admin per game.
+- M3 Admin aman: login, 2FA superadmin, backend API terpisah.
+- M4 Halaman tim, pemain, liga, dan tentang data.
+- M5 Rilis: sitemap, data terstruktur, Bun, konfigurasi Vercel dan Neon, cadangan mingguan.
 
 ## Tech stack
 
 Next.js 16 (App Router), React 19, TypeScript 7, Tailwind CSS 4, PostgreSQL 16, Drizzle, Vitest,
-Playwright, Biome, Docker Compose, GitHub Actions.
+Playwright, Biome, Bun (pemasang paket), Hono (backend API), Docker Compose, GitHub Actions,
+Vercel, Neon.
 
 ## Sumber data
 

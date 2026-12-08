@@ -7,7 +7,9 @@ export type TestEnv = "local" | "ci";
 export function resolveTestDatabase(env: NodeJS.ProcessEnv = process.env): { url: string; testEnv: TestEnv } {
   const testEnv = env.TEST_ENV;
   if (testEnv !== "local" && testEnv !== "ci") {
-    throw new Error("TEST_ENV harus 'local' atau 'ci'. Jalankan `pnpm test:local` atau `pnpm test:ci`.");
+    throw new Error(
+      "TEST_ENV harus 'local' atau 'ci'. Jalankan `bun run test:local` atau `bun run test:ci`.",
+    );
   }
   if (testEnv === "ci" && env.CI !== "true") {
     throw new Error("TEST_ENV=ci hanya untuk server CI. Di laptop pakai `docker compose run --rm test`.");

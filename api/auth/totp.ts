@@ -7,7 +7,7 @@ import { Secret, TOTP } from "otpauth";
 
 function dataKey(): Buffer {
   const raw = process.env.ADMIN_DATA_KEY;
-  if (!raw) throw new Error("ADMIN_DATA_KEY belum diisi. Jalankan: pnpm admin:keys");
+  if (!raw) throw new Error("ADMIN_DATA_KEY belum diisi. Jalankan: bun run admin:keys");
   const key = Buffer.from(raw, "base64");
   if (key.length !== 32) throw new Error("ADMIN_DATA_KEY harus 32 byte (base64).");
   return key;

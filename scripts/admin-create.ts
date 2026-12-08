@@ -2,12 +2,12 @@ import { Pool } from "pg";
 import { createAdmin } from "../api/admin/users";
 
 // Membuat akun admin dari terminal. Password diketik tersembunyi dan tidak pernah dicetak.
-//   docker compose run --rm api pnpm admin:create <username> [superadmin|editor]
+//   docker compose run --rm api bun run admin:create <username> [superadmin|editor]
 
 const [username, roleArg] = process.argv.slice(2);
 const role = roleArg === "editor" ? "editor" : "superadmin";
 if (!username) {
-  console.error("Pemakaian: pnpm admin:create <username> [superadmin|editor]");
+  console.error("Pemakaian: bun run admin:create <username> [superadmin|editor]");
   process.exit(1);
 }
 if (!process.stdin.isTTY) {

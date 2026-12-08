@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getAdmin } from "@/lib/admin";
+import { siteUrl } from "@/lib/site";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl()),
   title: { default: "MLBB Esports", template: "%s | MLBB Esports" },
   description: "Jadwal, hasil, draft, dan statistik per game esports Mobile Legends: Bang Bang.",
 };

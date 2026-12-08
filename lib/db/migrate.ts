@@ -4,7 +4,7 @@ import { Pool } from "pg";
 
 export const MIGRATIONS_FOLDER = "db/migrations";
 
-/** Menjalankan migrasi SQL yang belum terpasang. Dipakai oleh `pnpm db:migrate` dan setup uji. */
+/** Menjalankan migrasi SQL yang belum terpasang. Dipakai oleh `bun run db:migrate` dan setup uji. */
 export async function runMigrations(connectionString: string): Promise<void> {
   const pool = new Pool({ connectionString, max: 1 });
   try {

@@ -3,8 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { GameTabs } from "@/components/match/GameTabs";
 import { TeamLogo } from "@/components/TeamLogo";
-import { getGames, getSeries } from "@/lib/db/matches";
-import { eventHref, teamHref } from "@/lib/links";
+import { getGames, getSeries, type SeriesRow } from "@/lib/db/matches";
+import { eventHref, matchHref, teamHref } from "@/lib/links";
+import { siteUrl } from "@/lib/site";
 import { wibDateLabel, wibTime } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,37 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     description: `${series.team_a} vs ${series.team_b}, ${series.tournament}: draft, build, dan statistik per game.`,
     alternates: { canonical: `/match/${series.id}/${series.slug}` },
   };
+}
+
+/** Data terstruktur schema.org SportsEvent (NFR-06). */
+function matchJsonLd(series: SeriesRow): string {
+  const base = siteUrl();
+  const team = (name: string, slug: string, id: number) => ({
+    "@type": "SportsTeam",
+    name,
+    url: `${base}${teamHref({ id, slug })}`,
+  });
+  const data = {
+    "@context": "https://schema.org",
+    "@type": "SportsEvent",
+    name: `${series.team_a} vs ${series.team_b}`,
+    sport: "Mobile Legends: Bang Bang",
+    url: `${base}${matchHref(series)}`,
+    ...(series.start_at ? { startDate: new Date(series.start_at).toISOString() } : {}),
+    eventStatus:
+      series.status === "cancelled"
+        ? "https://schema.org/EventCancelled"
+        : "https://schema.org/EventScheduled",
+    eventAttendanceMode: "https://schema.org/OnlineEventAttendanceMode",
+    location: { "@type": "VirtualLocation", url: `${base}${matchHref(series)}` },
+    superEvent: { "@type": "SportsEvent", name: series.tournament },
+    competitor: [
+      team(series.team_a, series.team_a_slug, series.team_a_id),
+      team(series.team_b, series.team_b_slug, series.team_b_id),
+    ],
+  };
+  // "<" di-escape supaya isi teks tidak bisa menutup tag <script>.
+  return JSON.stringify(data).replace(/</g, "\\u003c");
 }
 
 export default async function MatchPage({
@@ -37,6 +69,11 @@ export default async function MatchPage({
 
   return (
     <div>
+      <script
+        type="application/ld+json"
+        // biome-ignore lint/security/noDangerouslySetInnerHtml: JSON-LD dari data sendiri, "<" sudah di-escape
+        dangerouslySetInnerHTML={{ __html: matchJsonLd(series) }}
+      />
       <header className="mb-4 rounded-sm bg-card px-4 py-4 shadow-sm">
         <p className="text-center text-xs text-muted">
           <Link

@@ -40,7 +40,7 @@ services:
   migrate:
     <<: *app
     environment: *db-env
-    command: sh -c "pnpm db:migrate && pnpm db:seed"
+    command: sh -c "bun run db:migrate && bun run db:seed"
 
   web:
     <<: *app
@@ -51,7 +51,7 @@ services:
       CHOKIDAR_USEPOLLING: "true"
     # Repo di drive C: (bukan WSL): Turbopack tidak melihat perubahan berkas lewat bind mount,
     # jadi dev memakai webpack dengan polling supaya halaman ikut berubah saat kode disunting.
-    command: ["pnpm", "dev", "--hostname", "0.0.0.0", "--webpack"]
+    command: ["bun", "run", "dev", "--hostname", "0.0.0.0", "--webpack"]
     # Tidak membuka port sendiri: pengunjung masuk lewat proxy di port 3000, supaya kontainer web
     # bisa diganti tanpa situs mati (scripts/swap-web.ps1).
     expose: ["3000"]
@@ -76,7 +76,7 @@ services:
     environment:
       <<: *db-env
       CHOKIDAR_USEPOLLING: "true"
-    command: ["pnpm", "api:dev"]
+    command: ["bun", "run", "api:dev"]
     expose: ["4000"]
     healthcheck:
       test:
@@ -107,13 +107,13 @@ services:
     <<: *app
     profiles: [tools]
     environment: *db-env
-    command: pnpm test:local
+    command: bun run test:local
 
   jobs:
     <<: *app
     profiles: [tools]
     environment: *db-env
-    command: pnpm ingest
+    command: bun run ingest
 
 volumes:
   pgdata:

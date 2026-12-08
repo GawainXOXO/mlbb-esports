@@ -1,0 +1,40 @@
+name: backup
+
+# Cadangan mingguan database produksi (NFR-08).
+# Repo ini publik, dan artifact workflow di repo publik bisa diunduh orang lain.
+# Karena itu hasil pg_dump selalu dienkripsi (AES-256, kata sandi dari secret) sebelum diunggah.
+on:
+  schedule:
+    - cron: "0 20 * * 0" # Senin 03.00 WIB
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Periksa secret
+        env:
+          DB: ${{ secrets.BACKUP_DATABASE_URL }}
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$DB" ] || [ -z "$PASS" ]; then
+            echo "BACKUP_DATABASE_URL dan BACKUP_PASSPHRASE belum diisi di GitHub Actions secrets."
+            exit 1
+          fi
+      - name: pg_dump terenkripsi
+        env:
+          DB: ${{ secrets.BACKUP_DATABASE_URL }}
+          PASS: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -o pipefail
+          docker run --rm -e DB postgres:16-alpine sh -c 'pg_dump --format=custom --no-owner --no-privileges "$DB"' \
+            | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:PASS -out mlbb.dump.enc
+          ls -l mlbb.dump.enc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mlbb-db-${{ github.run_id }}
+          path: mlbb.dump.enc
+          retention-days: 90

@@ -36,7 +36,7 @@ export function passwordProblem(username: string, password: string): string | nu
 }
 
 const fromB64 = (v: string | undefined, name: string) => {
-  if (!v) throw new Error(`${name} belum diisi. Jalankan: pnpm admin:keys`);
+  if (!v) throw new Error(`${name} belum diisi. Jalankan: bun run admin:keys`);
   return Buffer.from(v, "base64").toString("utf8");
 };
 

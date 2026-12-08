@@ -6,10 +6,10 @@ import { describeMaster, normalizeMaster } from "../lib/ingest/master";
 import { isLeague, type League } from "../lib/sources/rone/client";
 
 // Tidak memanggil Rone. Tarikan dari Rone hanya lewat tombol di /admin/rone.
-//   pnpm ingest import <berkas.json | folder> [--create-unknown-players]   impor berkas JSON yang disimpan manual
-//   pnpm ingest replay <id ingest_log>                                      olah ulang respons tersimpan
-//   pnpm ingest master                                                      olah ulang master data tersimpan
-//   pnpm ingest freeze                                                      bekukan seri lama (DR-17)
+//   bun run ingest import <berkas.json | folder> [--create-unknown-players]   impor berkas JSON yang disimpan manual
+//   bun run ingest replay <id ingest_log>                                      olah ulang respons tersimpan
+//   bun run ingest master                                                      olah ulang master data tersimpan
+//   bun run ingest freeze                                                      bekukan seri lama (DR-17)
 // Opsi turnamen: --league=id --tournament=mpl-id-s18 --tournament-name="MPL ID Season 18"
 
 const args = process.argv.slice(2);
@@ -111,7 +111,7 @@ try {
     );
     console.log(`${rowCount} seri dibekukan (DR-17).`);
   } else {
-    console.error("Pemakaian: pnpm ingest <import|replay|master|freeze> ...");
+    console.error("Pemakaian: bun run ingest <import|replay|master|freeze> ...");
     exitCode = 1;
   }
 } catch (error) {

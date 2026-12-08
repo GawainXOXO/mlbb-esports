@@ -1,6 +1,6 @@
 import { defineConfig } from "drizzle-kit";
 
-// Hanya untuk `pnpm db:pull`: hasil introspeksi ditulis ke db/.pull lalu
+// Hanya untuk `bun run db:pull`: hasil introspeksi ditulis ke db/.pull lalu
 // scripts/move-pulled-schema.ts memindahkan schema.ts dan relations.ts ke db/.
 export default defineConfig({
   dialect: "postgresql",
