@@ -125,8 +125,14 @@ Bun hanya dipakai untuk memasang paket dan menjalankan skrip. Keduanya tetap ber
 Langkah pertama kali. Semua rahasia diketik sendiri di terminal atau di pengaturan Vercel, tidak pernah
 disimpan di repo. Contoh di bawah untuk PowerShell.
 
-1. **Neon:** buat project Postgres 16 di region Singapore. Ambil dua connection string: _pooled_
-   (untuk aplikasi) dan _direct_ (untuk migrasi dan salin data).
+1. **Neon:** project dan branch `production` dikelola lewat `neon.ts` (Postgres 16, Singapore).
+   Ambil URL-nya ke berkas terpisah yang diabaikan git dan tidak dibaca Next.js:
+
+   ```powershell
+   neon env pull --file .env.neon -e DATABASE_URL,DATABASE_URL_UNPOOLED
+   ```
+
+   `DATABASE_URL` = pooled (untuk aplikasi), `DATABASE_URL_UNPOOLED` = direct (untuk migrasi dan salin data).
 2. **Skema:** jalankan migrasi ke Neon dengan URL direct.
 
    ```powershell
