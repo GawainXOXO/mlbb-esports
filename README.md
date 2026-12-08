@@ -151,7 +151,9 @@ disimpan di repo. Contoh di bawah untuk PowerShell.
 6. **Vercel:** daftar dengan akun GitHub, lalu _Add New Project_ dua kali dari repo ini.
    - Project **api**, Root Directory `api`. Environment Variables: `DATABASE_URL` (URL pooled),
      `INTERNAL_API_KEY`, `ADMIN_JWT_PRIVATE_KEY`, `ADMIN_JWT_PUBLIC_KEY`, `ADMIN_DATA_KEY`
-     (empat terakhir dari `.env.production.local`).
+     (empat terakhir dari `.env.production.local`). Untuk tombol "Tarik data" di `/admin/rone`, tambahkan
+     juga `RONE_MANUAL_PULL=on` dan `RONE_API_BASE_URL`. Bila Rone menolak permintaan dari Vercel,
+     pakai upload file JSON di halaman yang sama.
    - Project **web**, Root Directory kosong. Environment Variables: `DATABASE_URL` (URL pooled),
      `INTERNAL_API_KEY` (sama dengan project api), `API_URL` (alamat project api, misalnya
      `https://nama-api.vercel.app`).

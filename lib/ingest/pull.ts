@@ -6,14 +6,14 @@ import { describeMaster, normalizeMaster } from "./master";
 import type { TournamentRef } from "./normalize-schedule";
 
 // Tarikan manual dari tombol admin. Aturan (spesifikasi 4.4, NFR-11):
-// - mati kecuali RONE_MANUAL_PULL=on, dan selalu mati di produksi sampai login admin ada (M3);
+// - mati kecuali RONE_MANUAL_PULL=on (juga di produksi); rutenya hanya untuk superadmin yang login dengan 2FA;
 // - satu klik = satu permintaan, jeda minimal antarpermintaan ke Rone;
 // - endpoint yang sama dalam 5 menit memakai respons yang tersimpan, tanpa memanggil Rone lagi.
 
 export const CACHE_MS = 5 * 60 * 1000;
 
 export function manualPullEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.RONE_MANUAL_PULL === "on" && env.NODE_ENV !== "production";
+  return env.RONE_MANUAL_PULL === "on";
 }
 
 export function minIntervalMs(env: NodeJS.ProcessEnv = process.env): number {
