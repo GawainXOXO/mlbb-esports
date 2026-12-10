@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "hono",
+  "regions": ["sin1"],
+  "installCommand": "cd .. && bun install --frozen-lockfile",
+  "buildCommand": "cd .. && bun build backend/vercel-entry.ts --target=node --packages=external --outfile=backend/index.mjs"
+}

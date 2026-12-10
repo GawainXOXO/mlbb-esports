@@ -1,9 +1,9 @@
 import { Pool } from "pg";
-import { createApp } from "./app";
+import { createApp } from "./create-app";
 
 /**
- * Membuat aplikasi API dari variabel lingkungan. Dipakai oleh server Docker (server.ts)
- * dan oleh fungsi Vercel (index.ts), supaya pemeriksaan env dan ukuran pool sama di keduanya.
+ * Membuat aplikasi API dari variabel lingkungan. Dipakai oleh server Docker (docker-server.ts)
+ * dan oleh fungsi Vercel (vercel-entry.ts), supaya pemeriksaan env dan ukuran pool sama di keduanya.
  */
 export function createAppFromEnv() {
   const url = process.env.DATABASE_URL;

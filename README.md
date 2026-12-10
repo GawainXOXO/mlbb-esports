@@ -53,7 +53,7 @@ Setiap respons mentah disimpan di `ingest_log` dan bisa diolah ulang dengan `bun
 
 ## Admin
 
-Admin memakai username + password, dengan backend API terpisah (`api/`, layanan `api` di Compose) yang
+Admin memakai username + password, dengan backend API terpisah (`backend/`, layanan `api` di Compose) yang
 memutuskan semua login dan izin. Halaman Next.js hanya meneruskan permintaan.
 
 Penyiapan sekali di laptop:
@@ -121,7 +121,7 @@ Situs online memakai dua project Vercel dari repo yang sama, dan satu database N
 | Project Vercel | Root Directory      | Isi                                                                         |
 | -------------- | ------------------- | --------------------------------------------------------------------------- |
 | web            | (kosong, akar repo) | Next.js, halaman publik dan admin                                           |
-| api            | `api`               | Backend API admin (Hono). Setiap panggilan wajib membawa `INTERNAL_API_KEY` |
+| api            | `backend`           | Backend API admin (Hono). Setiap panggilan wajib membawa `INTERNAL_API_KEY` |
 
 Bun hanya dipakai untuk memasang paket dan menjalankan skrip. Keduanya tetap berjalan di Node 24.
 
@@ -156,12 +156,11 @@ disimpan di repo. Contoh di bawah untuk PowerShell.
    ```
 
 5. **Role database terbatas:** buat role `mlbb_web` (hanya baca, tanpa data admin) dan `mlbb_backup`
-   (hanya baca) dengan `scripts/neon-roles.sql`. Petunjuk dan cara mengisi passwordnya ada di awal berkas
-   itu. URL untuk kedua role sama dengan URL Neon, hanya nama pengguna dan passwordnya diganti.
+   (hanya baca) dengan `scripts/neon-roles.sh`. Cara menjalankannya ada di awal `scripts/neon-roles.sql`. URL untuk kedua role sama dengan URL Neon, hanya nama pengguna dan passwordnya diganti.
 6. **Akun admin produksi:** `docker compose run --rm -e DATABASE_URL=$env:PROD_DATABASE_URL api bun run admin:create <nama>`.
    2FA disiapkan saat login pertama di situs online.
 7. **Vercel:** daftar dengan akun GitHub, lalu _Add New Project_ dua kali dari repo ini.
-   - Project **api**, Root Directory `api`. Environment Variables: `DATABASE_URL` (URL pooled),
+   - Project **api**, Root Directory `backend`. Environment Variables: `DATABASE_URL` (URL pooled),
      `INTERNAL_API_KEY`, `ADMIN_JWT_PRIVATE_KEY`, `ADMIN_JWT_PUBLIC_KEY`, `ADMIN_DATA_KEY`
      (empat terakhir dari `.env.production.local`). Untuk tombol "Tarik data" di `/admin/rone`, tambahkan
      juga `RONE_MANUAL_PULL=on` dan `RONE_API_BASE_URL`. Bila Rone menolak permintaan dari Vercel,
@@ -195,7 +194,7 @@ app/            halaman (Next.js App Router)
 db/migrations/  migrasi SQL, 0000_init.sql = skema v2
 db/schema.ts    tipe Drizzle, dihasilkan dari database
 lib/db/         koneksi dan migrasi
-api/            backend API admin (login, izin, semua perubahan data admin)
+backend/        backend API admin (login, izin, semua perubahan data admin)
 scripts/        migrate, seed, ingest, copy-to-prod
 tests/          unit, integration, e2e
 ```

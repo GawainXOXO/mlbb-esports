@@ -1,5 +1,5 @@
 import { Pool } from "pg";
-import { createAdmin } from "../api/admin/users";
+import { createAdmin } from "../backend/admin/users";
 
 // Membuat akun admin dari terminal. Password diketik tersembunyi dan tidak pernah dicetak.
 //   docker compose run --rm api bun run admin:create <username> [superadmin|editor]

@@ -23,3 +23,7 @@ public/**/*.webp
 public/**/*.gif
 
 .neon
+
+# Hasil build project Vercel "api"
+backend/index.mjs
+.vercel

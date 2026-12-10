@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { newKeyPair } from "../api/auth/crypto";
+import { newKeyPair } from "../backend/auth/crypto";
 
 // Membuat rahasia admin untuk dev LOKAL dan menuliskannya ke .env (yang diabaikan git):
 //   ADMIN_JWT_PRIVATE_KEY / ADMIN_JWT_PUBLIC_KEY (Ed25519) dan INTERNAL_API_KEY.

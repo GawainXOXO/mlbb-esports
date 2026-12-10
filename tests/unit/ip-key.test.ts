@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ipKey } from "../../api/auth/service";
+import { ipKey } from "../../backend/auth/service";
 
 describe("ipKey", () => {
   it("IPv4 apa adanya", () => {

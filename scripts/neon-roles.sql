@@ -1,14 +1,14 @@
--- Role terbatas untuk produksi (Neon). Jalankan sekali dengan role pemilik database, misalnya:
---   docker run --rm -it postgres:16-alpine psql "<URL direct Neon>" -f - < scripts/neon-roles.sql
--- Lalu, masih di psql, atur password masing-masing (diketik, tidak tampil di layar):
---   \password mlbb_web
---   \password mlbb_backup
+-- Role terbatas untuk produksi (Neon). Jalankan sekali dari folder repo (PowerShell), dengan URL direct:
+--   $env:PROD_DATABASE_URL = Read-Host "URL direct Neon"
+--   docker run --rm -it -e PROD_DATABASE_URL -v "${PWD}/scripts:/s:ro" postgres:16-alpine sh /s/neon-roles.sh
+-- Skrip menanyakan dua password (tidak tampil di layar). Pakai huruf dan angka saja, minimal 24 karakter,
+-- supaya aman ditaruh di dalam URL database.
 --
 -- mlbb_web    : project Vercel "web". Halaman publik hanya membaca; semua perubahan lewat backend API.
 --               Tidak bisa membaca akun admin, sesi, percobaan login, atau riwayat perubahan.
 -- mlbb_backup : workflow cadangan mingguan (pg_dump). Hanya membaca.
-CREATE ROLE mlbb_web LOGIN;
-CREATE ROLE mlbb_backup LOGIN;
+CREATE ROLE mlbb_web LOGIN PASSWORD :'web_password';
+CREATE ROLE mlbb_backup LOGIN PASSWORD :'backup_password';
 
 GRANT USAGE ON SCHEMA public TO mlbb_web, mlbb_backup;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO mlbb_web, mlbb_backup;
