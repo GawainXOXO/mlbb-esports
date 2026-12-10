@@ -1,0 +1,92 @@
+name: deploy
+
+# Rilis ke produksi. Hanya jalan bila tombol "Run workflow" ditekan; push ke main tidak mengubah situs online
+# karena auto-deploy Vercel dimatikan di vercel.json dan backend/vercel.json.
+# Urutan: CI harus lulus, migrasi database, backend, web, lalu cek situs. Gagal di satu tahap = berhenti.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: read
+  statuses: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  WEB_URL: https://mlbb-esports.vercel.app
+  API_URL: https://mlbb-esports-backend.vercel.app
+
+jobs:
+  production:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Periksa branch dan secret
+        env:
+          DB: ${{ secrets.PROD_DATABASE_URL }}
+          HOOK_API: ${{ secrets.VERCEL_HOOK_API }}
+          HOOK_WEB: ${{ secrets.VERCEL_HOOK_WEB }}
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Jalankan dari branch main."
+            exit 1
+          fi
+          for name in DB HOOK_API HOOK_WEB; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Secret PROD_DATABASE_URL, VERCEL_HOOK_API, atau VERCEL_HOOK_WEB belum diisi."
+              exit 1
+            fi
+          done
+      - uses: actions/checkout@v4
+      - name: Tunggu CI lulus
+        run: bash scripts/deploy-wait.sh ci
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Pastikan ini versi terbaru
+        # Deploy Hook selalu memasang commit terbaru di main, jadi harus sama dengan yang sudah diperiksa.
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$latest" != "$GITHUB_SHA" ]; then
+            echo "::error::Ada commit yang lebih baru di main. Jalankan workflow ini sekali lagi."
+            exit 1
+          fi
+      - name: Migrasi database
+        env:
+          DATABASE_URL_DIRECT: ${{ secrets.PROD_DATABASE_URL }}
+        run: |
+          # Log repo publik bisa dibaca siapa saja, jadi alamat database ikut disamarkan.
+          host=$(printf '%s' "$DATABASE_URL_DIRECT" | sed -E 's#^[^@]*@([^:/?]+).*#\1#')
+          echo "::add-mask::$host"
+          bun run db:migrate
+      - name: Rilis backend
+        env:
+          HOOK: ${{ secrets.VERCEL_HOOK_API }}
+        run: bash scripts/deploy-wait.sh vercel mlbb-esports-backend
+      - name: Rilis web
+        env:
+          HOOK: ${{ secrets.VERCEL_HOOK_WEB }}
+        run: bash scripts/deploy-wait.sh vercel mlbb-esports
+      - name: Cek situs
+        run: |
+          check() {
+            code=$(curl -s -o /dev/null -m 30 --retry 3 -w '%{http_code}' "$2") || true
+            echo "$2 -> $code"
+            [ "$code" = "$1" ] || { echo "::error::$2 menjawab $code, seharusnya $1."; exit 1; }
+          }
+          check 200 "$WEB_URL/"
+          check 200 "$WEB_URL/matches"
+          check 200 "$WEB_URL/api/health"
+          check 200 "$WEB_URL/admin/login"
+          # Tanpa kunci internal, backend yang sehat menjawab 404.
+          check 404 "$API_URL/health"
+          echo "Situs online memakai commit \`${GITHUB_SHA:0:7}\`: $WEB_URL" >> "$GITHUB_STEP_SUMMARY"

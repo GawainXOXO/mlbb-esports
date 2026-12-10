@@ -181,7 +181,25 @@ disimpan di repo. Contoh di bawah untuk PowerShell.
    dari pengelola sandi; simpan juga di sana).
    Jalankan workflow `backup` sekali dari tab Actions.
 
-Migrasi berikutnya dijalankan dengan langkah 2 sebelum push yang membutuhkannya. Untuk memulihkan cadangan:
+### Merilis perubahan
+
+Push ke `main` hanya menjalankan CI; situs online tidak berubah. Untuk merilis, buka tab _Actions_ di GitHub,
+pilih `deploy`, lalu _Run workflow_ dari branch `main`. Workflow menunggu CI lulus, menjalankan migrasi Neon,
+memasang backend lalu web di Vercel, dan mengecek situsnya. Migrasi berjalan sebelum kode baru terpasang, jadi
+setiap migrasi harus tetap cocok dengan kode yang sedang online.
+
+Sekali saja, buat Deploy Hook untuk branch `main` di kedua project Vercel (_Settings > Git > Deploy Hooks_),
+lalu isi secret GitHub Actions berikut. Alamat hook sama rahasianya dengan password.
+
+| Secret              | Isi                            |
+| ------------------- | ------------------------------ |
+| `VERCEL_HOOK_API`   | Deploy Hook project backend    |
+| `VERCEL_HOOK_WEB`   | Deploy Hook project web        |
+| `PROD_DATABASE_URL` | URL direct Neon, untuk migrasi |
+
+Untuk membatalkan rilis, pakai _Instant Rollback_ di Vercel. Migrasi database tidak ikut dibatalkan.
+
+Untuk memulihkan cadangan:
 
 ```sh
 openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in mlbb.dump.enc | pg_restore --no-owner -d <URL>
