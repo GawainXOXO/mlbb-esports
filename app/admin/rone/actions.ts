@@ -7,7 +7,8 @@ import { adminAction } from "@/lib/admin";
 
 export type ActionState = { ok: boolean; message: string } | null;
 
-const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+// Sama dengan serverActions.bodySizeLimit di next.config.ts, dan di bawah batas 4,5 MB Vercel.
+const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 
 function tournamentFrom(form: FormData) {
   return {
@@ -19,8 +20,12 @@ function tournamentFrom(form: FormData) {
 }
 
 type Result = { ok: boolean; message: string };
-const toState = (res: Awaited<ReturnType<typeof adminAction<Result>>>): ActionState =>
-  res.ok ? res.data : { ok: false, message: res.message };
+type ApiResult = Awaited<ReturnType<typeof adminAction<Result>>>;
+const toState = (res: ApiResult): ActionState => (res.ok ? res.data : { ok: false, message: res.message });
+/** Cache situs hanya disegarkan bila backend menerima permintaannya (admin sah), bukan untuk setiap panggilan. */
+const refreshIfAccepted = (res: ApiResult) => {
+  if (res.ok) revalidatePath("/", "layout");
+};
 
 export async function pullAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   const res = await adminAction<Result>("/admin/rone/pull", {
@@ -33,7 +38,7 @@ export async function pullAction(_prev: ActionState, form: FormData): Promise<Ac
       createUnknownPlayers: form.get("createUnknownPlayers") === "on",
     },
   });
-  revalidatePath("/", "layout");
+  refreshIfAccepted(res);
   return toState(res);
 }
 
@@ -43,20 +48,18 @@ export async function pullMasterAction(_prev: ActionState, _form: FormData): Pro
 
 export async function downloadIconsAction(_prev: ActionState, _form: FormData): Promise<ActionState> {
   const res = await adminAction<Result>("/admin/rone/icons", { method: "POST" });
-  revalidatePath("/", "layout");
+  refreshIfAccepted(res);
   return toState(res);
 }
 
 export async function importFileAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   const files = form.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
   if (files.length === 0) return { ok: false, message: "Pilih minimal satu berkas JSON." };
+  if (files.reduce((sum, f) => sum + f.size, 0) > MAX_UPLOAD_BYTES)
+    return { ok: false, message: "Total berkas lebih dari 4 MB. Unggah bertahap." };
   const parsed: { name: string; payload: unknown }[] = [];
   const problems: string[] = [];
   for (const file of files.slice(0, 50)) {
-    if (file.size > MAX_UPLOAD_BYTES) {
-      problems.push(`${file.name}: terlalu besar (maks 5 MB)`);
-      continue;
-    }
     try {
       parsed.push({ name: file.name, payload: JSON.parse(await file.text()) });
     } catch {
@@ -73,7 +76,7 @@ export async function importFileAction(_prev: ActionState, form: FormData): Prom
       files: parsed,
     },
   });
-  revalidatePath("/", "layout");
+  refreshIfAccepted(res);
   const state = toState(res);
   return state && problems.length ? { ok: false, message: [...problems, state.message].join("\n") } : state;
 }

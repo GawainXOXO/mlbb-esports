@@ -42,8 +42,11 @@ export function newTotpSecret(username: string): { base32: string; uri: string }
   return { base32: secret.base32, uri: totpFor(secret.base32, username).toString() };
 }
 
-/** Kode berlaku untuk jendela 30 detik sekarang, satu sebelum, dan satu sesudah (selisih jam HP). */
-export function checkTotp(secretBase32: string, code: string): boolean {
-  if (!/^\d{6}$/.test(code)) return false;
-  return totpFor(secretBase32).validate({ token: code, window: 1 }) !== null;
+/**
+ * Kode berlaku untuk jendela 30 detik sekarang, satu sebelum, dan satu sesudah (selisih jam HP).
+ * Mengembalikan selisih jendela (-1, 0, atau 1) bila cocok, atau null bila salah.
+ */
+export function checkTotp(secretBase32: string, code: string): number | null {
+  if (!/^\d{6}$/.test(code)) return null;
+  return totpFor(secretBase32).validate({ token: code, window: 1 });
 }

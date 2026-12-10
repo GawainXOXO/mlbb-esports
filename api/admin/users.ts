@@ -119,6 +119,8 @@ export async function updateAdmin(
         "UPDATE admin_user SET password_hash = $2, failed_attempts = 0, locked_until = NULL WHERE id = $1",
         [id, await hashPassword(input.newPassword)],
       );
+      // Password baru: kuncian karena salah password sebelumnya ikut dibuka.
+      await db.query("DELETE FROM admin_login_attempt WHERE admin_id = $1 AND NOT ok", [id]);
       await db.query(
         "UPDATE admin_session SET revoked_at = now() WHERE admin_id = $1 AND revoked_at IS NULL",
         [id],
@@ -126,7 +128,10 @@ export async function updateAdmin(
     }
     if (input.reset2fa) {
       // Untuk admin yang kehilangan HP: 2FA dihapus, login berikutnya wajib mendaftar ulang.
-      await db.query("UPDATE admin_user SET totp_secret = NULL, totp_pending = NULL WHERE id = $1", [id]);
+      await db.query(
+        "UPDATE admin_user SET totp_secret = NULL, totp_pending = NULL, totp_last_step = NULL WHERE id = $1",
+        [id],
+      );
       await db.query(
         "UPDATE admin_session SET revoked_at = now() WHERE admin_id = $1 AND revoked_at IS NULL",
         [id],

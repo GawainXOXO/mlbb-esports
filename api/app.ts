@@ -27,11 +27,11 @@ import {
   authenticate,
   canAccessTournament,
   finishTotpEnrollment,
+  ipBlocked,
   login,
   logout,
   startTotpEnrollment,
 } from "./auth/service";
-import { RateLimiter } from "./rate-limit";
 
 // Backend API admin. Semua aturan keamanan admin ada di sini:
 //   1. Setiap permintaan wajib membawa kunci internal (hanya server Next.js yang tahu).
@@ -40,8 +40,6 @@ import { RateLimiter } from "./rate-limit";
 // Halaman publik tidak memakai API ini.
 
 type Env = { Variables: { admin: AdminIdentity } };
-
-const loginLimiter = new RateLimiter(10, 5 * 60_000);
 
 function keyMatches(given: string | undefined, expected: string | undefined): boolean {
   if (!given || !expected) return false;
@@ -76,7 +74,7 @@ export function createApp(pool: Pool, opts: { internalKey?: string } = {}) {
   });
   app.post("/auth/login", bodyLimit({ maxSize: 4 * 1024 }), async (c) => {
     const ip = c.req.header("x-client-ip") ?? "unknown";
-    if (!loginLimiter.hit(ip))
+    if (await ipBlocked(pool, ip))
       return c.json({ error: "Terlalu banyak percobaan. Tunggu beberapa menit." }, 429);
     const body = LoginBody.safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json({ error: "Isi username dan password." }, 400);

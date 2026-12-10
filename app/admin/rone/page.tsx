@@ -140,7 +140,8 @@ export default async function AdminRonePage() {
         <p className="text-xs text-muted">
           Buka URL Rone di browser, simpan hasilnya sebagai berkas .json (Ctrl+S), lalu unggah di sini.
           Contoh: <code>https://arena.rone.dev/api/esports/id/schedule</code>, <code>.../id/playoffs</code>,{" "}
-          <code>.../id/matches/1038</code>.
+          <code>.../id/matches/1038</code>. Total sekali unggah paling besar 4 MB; bila lebih, unggah
+          bertahap.
         </p>
         <ActionForm action={importFileAction} label="Impor berkas">
           <TournamentFields />

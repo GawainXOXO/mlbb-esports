@@ -13,7 +13,7 @@ Hanya butuh Docker Desktop.
 docker compose up
 ```
 
-Perintah itu menyalakan database (PostgreSQL 16, port host 5433), menjalankan migrasi dan seed, lalu web.
+Perintah itu menyalakan database (PostgreSQL 16, port host 5433, hanya dari laptop ini), menjalankan migrasi dan seed, lalu web.
 Buka <http://localhost:3000>. Hentikan dengan `Ctrl+C`, atau `docker compose down`.
 
 Opsional: `cp .env.example .env` bila ingin mengubah nilai lokal. Tanpa `.env` pun proyek berjalan.
@@ -104,8 +104,11 @@ Checklist risiko endpoint dan kunci:
 
 - [x] Endpoint publik (`/api/health`) hanya menjawab ok/gagal, tanpa host, versi, atau pesan galat.
 - [x] Akses database hanya di server (`server-only`), kredensial tidak pernah ke browser.
-- [x] Header keamanan: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, HSTS di produksi.
+- [x] Header keamanan: `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`,
+      `Referrer-Policy`, HSTS di produksi.
 - [x] `/admin` wajib login (username + password, 2FA untuk superadmin), izin diperiksa backend API.
+- [x] Batas login dicatat di database: 10 percobaan per IP per 5 menit; 5 kali salah mengunci akun hanya
+      untuk IP itu, 50 kali salah dari banyak IP mengunci akun 15 menit. Kode 2FA hanya berlaku sekali.
 - [ ] `POST /api/revalidate` dan endpoint job wajib rahasia di header, bukan di URL (M1).
 - [ ] Batas laju untuk endpoint publik yang menulis atau mahal (M1, sebelum rilis).
 - [x] Hanya nilai yang memang publik memakai awalan `NEXT_PUBLIC_`. Kunci API dan URL berisi token tidak.
@@ -152,20 +155,31 @@ disimpan di repo. Contoh di bawah untuk PowerShell.
    docker compose run --rm test bun run admin:keys --file .env.production.local
    ```
 
-5. **Akun admin produksi:** `docker compose run --rm -e DATABASE_URL=$env:PROD_DATABASE_URL api bun run admin:create <nama>`.
+5. **Role database terbatas:** buat role `mlbb_web` (hanya baca, tanpa data admin) dan `mlbb_backup`
+   (hanya baca) dengan `scripts/neon-roles.sql`. Petunjuk dan cara mengisi passwordnya ada di awal berkas
+   itu. URL untuk kedua role sama dengan URL Neon, hanya nama pengguna dan passwordnya diganti.
+6. **Akun admin produksi:** `docker compose run --rm -e DATABASE_URL=$env:PROD_DATABASE_URL api bun run admin:create <nama>`.
    2FA disiapkan saat login pertama di situs online.
-6. **Vercel:** daftar dengan akun GitHub, lalu _Add New Project_ dua kali dari repo ini.
+7. **Vercel:** daftar dengan akun GitHub, lalu _Add New Project_ dua kali dari repo ini.
    - Project **api**, Root Directory `api`. Environment Variables: `DATABASE_URL` (URL pooled),
      `INTERNAL_API_KEY`, `ADMIN_JWT_PRIVATE_KEY`, `ADMIN_JWT_PUBLIC_KEY`, `ADMIN_DATA_KEY`
      (empat terakhir dari `.env.production.local`). Untuk tombol "Tarik data" di `/admin/rone`, tambahkan
      juga `RONE_MANUAL_PULL=on` dan `RONE_API_BASE_URL`. Bila Rone menolak permintaan dari Vercel,
      pakai upload file JSON di halaman yang sama.
-   - Project **web**, Root Directory kosong. Environment Variables: `DATABASE_URL` (URL pooled),
+   - Project **web**, Root Directory kosong. Environment Variables: `DATABASE_URL` (URL pooled dengan
+     role `mlbb_web`),
      `INTERNAL_API_KEY` (sama dengan project api), `API_URL` (alamat project api, misalnya
      `https://nama-api.vercel.app`).
+   - Semua variabel di atas hanya dicentang untuk environment **Production**, bukan Preview atau
+     Development, supaya deployment percobaan dari branch lain tidak memegang kunci dan database produksi.
+   - Di kedua project, _Settings > Deployment Protection_: aktifkan Vercel Authentication untuk Preview.
+   - Di project **web**, _Firewall > Rules_: tambahkan aturan Rate Limit untuk path `/admin/login`,
+     metode POST, misalnya 20 permintaan per menit per IP, aksi Deny. Ini lapisan tambahan di depan
+     batas login yang sudah ada di backend.
    - Setelah nilainya dipindahkan, hapus `.env.production.local`.
-7. **Cadangan:** di GitHub, _Settings > Secrets and variables > Actions_, isi `BACKUP_DATABASE_URL`
-   (URL direct) dan `BACKUP_PASSPHRASE` (kata sandi acak panjang, simpan juga di pengelola sandi).
+8. **Cadangan:** di GitHub, _Settings > Secrets and variables > Actions_, isi `BACKUP_DATABASE_URL`
+   (URL direct dengan role `mlbb_backup`) dan `BACKUP_PASSPHRASE` (acak, minimal 32 karakter, misalnya
+   dari pengelola sandi; simpan juga di sana).
    Jalankan workflow `backup` sekali dari tab Actions.
 
 Migrasi berikutnya dijalankan dengan langkah 2 sebelum push yang membutuhkannya. Untuk memulihkan cadangan:

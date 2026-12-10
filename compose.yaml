@@ -27,7 +27,7 @@ services:
       POSTGRES_PASSWORD: mlbb
       POSTGRES_DB: mlbb
       TZ: UTC
-    ports: ["${DB_HOST_PORT:-5433}:5432"]
+    ports: ["127.0.0.1:${DB_HOST_PORT:-5433}:5432"]
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./docker/db/init:/docker-entrypoint-initdb.d:ro
@@ -96,7 +96,7 @@ services:
   # web diganti, kontainer lama tetap melayani sampai yang baru siap.
   proxy:
     image: caddy:2.10-alpine
-    ports: ["${WEB_HOST_PORT:-3000}:3000"]
+    ports: ["127.0.0.1:${WEB_HOST_PORT:-3000}:3000"]
     volumes:
       - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
     depends_on: [web]
